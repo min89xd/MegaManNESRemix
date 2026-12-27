@@ -309,6 +309,7 @@ static void walker(Obj *o)
     o->aux = ph | (curl ? 4 : 0) | (react ? 8 : 0); o->timer = v3;
     if (en_take_hits(o) == 2) {                           /* $C8: debris + the bulb */
         child(o, BULB, px(o->x), px(o->y), 0, 0, -0x600);
+        en_screw(px(o->x), px(o->y));
         become_fx(o);
     }
 }
@@ -370,7 +371,7 @@ static void flier(Obj *o)
         }
     }
     o->timer = (t + 1) & 0xFF; o->aux = (loops & 0x7F) | dir;
-    if (en_take_hits(o) == 2) { lights_out(); become_fx(o); }   /* $4C */
+    if (en_take_hits(o) == 2) { lights_out(); en_screw(px(o->x), px(o->y)); become_fx(o); }   /* $4C */
 }
 
 /* ---- $4E totem with four mouths (3B:$A46D) --------------------------------

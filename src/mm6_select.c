@@ -278,11 +278,14 @@ uint8_t mm6_select_mm9_color(unsigned v)
     0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x17, 0x19, 0x1A, 0x1B, 0x1C, 0x0F, 0x0F, 0x0F,
     0x20, 0x2C, 0x21, 0x22, 0x23, 0x25, 0x26, 0x26, 0x27, 0x28, 0x2A, 0x2B, 0x2C, 0x0F, 0x0F, 0x0F,
     0x20, 0x3C, 0x31, 0x32, 0x33, 0x35, 0x36, 0x36, 0x37, 0x38, 0x3B, 0x3B, 0x3B, 0x0F, 0x0F, 0x0F};
+    static uint8_t known[0x10000];                           /* the answer + 1: loading asks a million times */
+    if (v < 0x10000 && known[v]) return (uint8_t)(known[v] - 1);
     int best = 0x0F, e = 1 << 30;                            /* a few colours (FF73EE, 9C0000...) are none of them: the nearest one's */
     for (int c = 0; c < 64; ++c) {
         const int r = (int)(v >> 11) - (k[c] >> 11), g = (int)(v >> 6 & 31) - (k[c] >> 6 & 31), b = (int)(v >> 1 & 31) - (k[c] >> 1 & 31);
         if (r * r + g * g + b * b < e) { e = r * r + g * g + b * b; best = shown[c]; }
     }
+    if (v < 0x10000) known[v] = (uint8_t)(best + 1);
     return (uint8_t)best;
 }
 /* nearest of `n` colors: returns its index, error in *err */

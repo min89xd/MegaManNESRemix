@@ -44,6 +44,7 @@
  * screen: the hook runs after 3F:E1DD has filled the OAM buffer $0200 for the next NMI's DMA.
  *
  * State: savestate record "mm6.options" (empty while closed; open: the cursor row and the copies). */
+#include "mm6_jukebox.h"
 #include "mm6_options.h"
 #include "mm6_stats.h"
 #include "mm6_net.h"
@@ -115,15 +116,19 @@ static const Row k_rows[] = {
     {G "L/R WEAPONS", 0, MOD, "mega-man-6-usa.enhancement.weapons", "weapons", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
     {G "NO FLICKER", 0, MOD, "mega-man-6-usa.enhancement.noflicker", "noflicker", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
     {G "LESS SLOWDOWN", 0, MOD, "mega-man-6-usa.enhancement.slowdown", "slowdown", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
+#ifndef __ANDROID__   /* (always the whole screen) */
     {V "SCREEN", 0, CYC_MOD_VIDEO_FULLSCREEN, NULL, NULL, NULL, 3, 0, {0}, {"WINDOW", "FULLSCREEN", "EXCLUSIVE"}},
     {V "WINDOW SIZE", 1, CYC_MOD_VIDEO_WINDOW_SCALE, NULL, NULL, NULL, 8, 2, {0},
      {"1X", "2X", "3X", "4X", "5X", "6X", "7X", "8X"}},
+#endif
     {V "INTEGER SCALE", 0, CYC_MOD_VIDEO_INTEGER_SCALE, NULL, NULL, NULL, 2, 1, {0}, {"OFF", "ON"}},
     {V "FILTER", 0, CYC_MOD_VIDEO_FILTER, NULL, NULL, NULL, 3, 0, {0}, {"NEAREST", "SMOOTH", "SHARP"}},
+#ifndef __ANDROID__   /* (the engine has the shaders on computers only) */
     /* value = the bundled preset's file (assets/shaders/, CMakeLists.txt); index count = CUSTOM */
     {V "CRT SHADER", 0, VIDEO_SHADER, NULL, NULL, NULL, 6, 0,
      {"", "CRT_Classic.glsl", "CRT_Curved.glsl", "CRT_Consumer_TV.glsl", "CRT_PVM.glsl", "Scanlines.glsl", NULL},
      {"OFF", "CLASSIC", "CURVED", "CONSUMER TV", "PVM", "SCANLINES", "CUSTOM"}},
+#endif
     {V "VSYNC", 0, CYC_MOD_VIDEO_VSYNC, NULL, NULL, NULL, 2, 1, {0}, {"OFF", "ON"}},
     {V "CROP LEFT 8 PX", 0, CYC_MOD_VIDEO_CROP_LEFT, NULL, NULL, NULL, 2, 0, {0}, {"OFF", "ON"}},
     {V "WIDESCREEN", 0, MOD, CYC_WIDESCREEN_PACKAGE, CYC_WIDESCREEN_FEATURE, NULL, 2, 1, {"0", "1"}, {"OFF", "ON"}},
@@ -313,6 +318,7 @@ static int glyph(char c, uint8_t g[8])
     memcpy(g, k_extra[extra - EXTRA_CHARS], 8);
     return 1;
 }
+int mm6_options_glyph(char c, uint8_t g[8]) { return glyph(c, g); }
 static void poke_tile(int t, const uint8_t g[8])
 {
     for (int y = 0; y < 8; ++y) {
@@ -650,7 +656,7 @@ static void set_palette(void)
 static void move(int step);
 static void close_screen(void);
 /* ---- open / close -------------------------------------------------------- */
-int mm6_options_open(void) { return S.open; }
+int mm6_options_open(void) { return S.open || mm6_jukebox_is_open(); }   /* [JB] a screen of ours is over the title (or the pause menu) */
 static int copy_title(void)
 {
     size_t len = 0;

@@ -235,6 +235,16 @@ void mm6_s9_tile(int file, int fnt, int tile, int x, int y, int row)
         if (k && x + u >= 0 && x + u < 256 && y + v >= 0 && y + v < P9_LINES) PIX(y + v, x + u) = rgb(mm6_s9_pal[row & 15][k]);
     }
 }
+uint16_t mm6_s9_tile_color(int file, int fnt, int tile, int row)
+{
+    const uint8_t *q = font(file, fnt), *tiles = q + be32(q);
+    if (tile < 0 || tile >= (int)be16(q + 4) / 4) return 0;
+    for (int b = 0; b < 64; ++b) {
+        const int k = tiles[tile * 32 + b / 2] >> (b & 1 ? 4 : 0) & 15;
+        if (k) return mm6_s9_pal[row & 15][k];
+    }
+    return 0;
+}
 void mm6_s9_nes_tile(const uint8_t *chr, int x, int y, const uint16_t *colors)
 {
     for (int b = 0; b < 64; ++b) {

@@ -32,6 +32,7 @@ int mm6_shop_costume(void);                      /* Roll's costume is bought */
 /* pickups and drops (mm6_tanks.c, mm6_enemies.c) */
 void mm6_shop_add_screws(int n);
 int mm6_shop_drop_roll(unsigned r);              /* 1: a kill that gave nothing (r random, 16 bits) leaves a small screw */
+void mm6_shop_kill_roll(int x, int y);          /* a kill without any item roll (world px): MM9's 24 in 256 for a small screw */
 int mm6_shop_plate_busy(void);                   /* Eddie is out: tile $9E is his (no W-tank drop) */
 /* the pause menu's items beside the tanks: Eddie call, guard power up */
 enum { MM6_SHOP_EDDIE, MM6_SHOP_GUARD };

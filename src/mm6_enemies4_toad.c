@@ -467,7 +467,7 @@ static void escaroo(Obj *o)
             o->timer = 0;
             SFX(4, 0x28);
             child(o, FX, base + 160 + (int)(rnd(o, o->aux) % 96), 96 + (int)(rnd(o, o->aux + 9) % 64), 0, 0, 0);
-            if (++o->aux >= 5) o->fate = 2;
+            if (++o->aux >= 5) { o->fate = 2; en_screw(base + 160, 128); }
         }
         return;
     }

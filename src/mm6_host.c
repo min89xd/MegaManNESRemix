@@ -1,5 +1,6 @@
 /* Native MM6 equipment, palette and CHR-RAM descriptors remain authoritative. */
 #include "mm6_scroll.h"
+#include "mm6_jukebox.h"
 #include "mm6_post.h"
 #include "mm6_stats.h"
 #include "mm6_char.h"
@@ -312,7 +313,7 @@ static void state_loaded(void *ctx){(void)ctx;cyc_set_extra_scanlines(s_lines);}
 void mm6_title_frame(void);   /* mm6_title.c: START/A skips the copyright screen and CAPCOM logo */
 void mm6_skip_frame(void);    /* mm6_skip.c: A held 3 s skips an ending */
 static void end(void *ctx) {
-    (void)ctx;mm6_title_frame();mm6_psel_frame_end();mm6_skip_frame();if(!safe())S.pending=0;mm6_proto_end();mm6_bass_end();mm6_coop_end();mm6_charge_end();mm6_menu_frame();mm6_crossover_frame(cyc_ring_frame);mm6_music_frame();mm6_tanks_frame();mm6_shop_frame();mm6_options_frame_end();mm6_post_frame_end();mm6_wget_frame_end();mm6_select_frame_end();mm6_stats_frame();mm6_save_room_frame();
+    (void)ctx;mm6_title_frame();mm6_psel_frame_end();mm6_skip_frame();if(!safe())S.pending=0;mm6_proto_end();mm6_bass_end();mm6_coop_end();mm6_charge_end();mm6_menu_frame();mm6_crossover_frame(cyc_ring_frame);mm6_jukebox_frame_end();mm6_music_frame();mm6_tanks_frame();mm6_shop_frame();mm6_options_frame_end();mm6_post_frame_end();mm6_wget_frame_end();mm6_select_frame_end();mm6_stats_frame();mm6_save_room_frame();
     char fields[512],coop[2048],wide[256];mm6_proto_json(fields,sizeof fields);mm6_coop_json(coop,sizeof coop);mm6_wide_json(wide,sizeof wide);
     if(s_log)fprintf(s_log,"{\"frame\":%u,\"weapon\":%u,\"form\":%u,\"terrain\":%u,\"pose_kind\":%u,\"hurt\":%u,\"hp\":%u,\"boss\":%d,\"charge\":%u,\"held\":%u,\"cpu_lines\":%u,\"changes\":%llu,\"tanks\":[%u,%u,%u],%s,%s,%s}\n",
         cyc_ring_frame,R(0x699),R(0x9b),R(0xa7),R(0x94),S.hurt,R(0x3e5),R(0x642)?R(0x3ed):-1,R(0x9e),S.previous,cyc_extra_scanlines(),(unsigned long long)S.changes,R(0x6A1),mm6_tanks_w(),mm6_tanks_m(),fields,coop,wide);
@@ -517,7 +518,7 @@ static const RecompRuntimeUiCallbacks menu_callbacks={.get_value=menu_get,.set_v
 #endif
 const CycHostExtras *cyc_host_extras(void) {
     static const CycInputProfile profile={.id="megaman-weapons-1",.game_label={"Previous weapon (L)","Next weapon (R)","Mega Buster (X)","Slide (Y)","Use tank (Z)"},
-        .game_key={"a","s","c","v","f"},.game_pad={"leftshoulder","rightshoulder","y","b","lefttrigger+"},.shortcut_pad={"none","leftstick+rightstick",NULL,NULL,NULL,NULL,NULL}};
+        .game_key={"a","s","c","v","f"},.game_pad={"leftshoulder","rightshoulder","y","b","lefttrigger+"},.shortcut_pad={"none","leftstick+rightstick",NULL,NULL,NULL,NULL,NULL},.touch_label={"L","R","BUSTER","SLIDE",NULL}};
     static const CycHostOption options[]={{"--weapon-cycle",true,"on|off: L/R cycle every owned weapon, X fires the Mega Buster, Y slides"},
         {"--mm6-controls-log",true,"FILE: native equipment state for QA"},
         {"--protoman",true,"on|off: development solo character and swapping"},

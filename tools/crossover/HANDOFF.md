@@ -72,7 +72,8 @@ each with its castle map scenes and its own ending. Mega Man 9 and 10 are requir
 Done since the last handoff, each with its notes: every game's Endless (`NES_ENDLESS.md`, MM9 / MM10 their own) and Super Endless
 (`SUPER_ENDLESS.md`); Wily's Megalopolis, all castle stages in one run (`MEGALOPOLIS.md`); Mega Man 10 (`mm10/`); MM9's and MM10's bosses in the rematch room (`hub/BOSSROOM_DESIGN.md`); Proto Man, Bass and
 the player select; each game's weapon-get and select screens; MM8's Power Shield and Step Booster, pause menu and shop (`PAUSE_MENU.md`);
-stage sounds (`STAGE_SOUNDS.md`); STATS (`STATS.md`); the remix's own intro; two players (`COOP.md`).
+stage sounds (`STAGE_SOUNDS.md`); STATS (`STATS.md`); the remix's own intro; two players (`COOP.md`);
+the jukebox on the title menu, with shuffle, a queue and a widescreen layout (`JUKEBOX.md`, 2026-12-27).
 
 ## Mega Man 9
 Seventh source, required to play (not in headless runs): `--mm9-dir DIR` (the player's own decrypted WiiWare files; never commit or send them).

@@ -778,7 +778,10 @@ static void pl_child(Obj *o)
         if (pl_spawn_off(o, k_off[o->aux], PR_BLAST) < 0) return;          /* no slot: again next frame */
         SFX(4, 0x28);
         o->timer = 6;
-        if (++o->aux >= 5) o->fate = 2;
+        if (++o->aux >= 5) {
+            const int hole = px(o->x) % 256 == 0x50 && px(o->y) == 0xC0;     /* the hive's way down (hive_dead) */
+            o->fate = 2; en_screw(px(o->x) + (hole ? 80 : 0), hole ? 128 : px(o->y));
+        }
         return;
     }
     if (role == PR_BLAST) {                               /* $3B: 9 debris blasts, 1 then 2 per 2 frames */

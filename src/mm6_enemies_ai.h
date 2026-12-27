@@ -24,6 +24,8 @@
  *   in the inbox; call en_take_hits() once per frame in every shootable AI (it
  *   ignores the hits a class-6 shield bounced).
  * - Death: en_take_hits sets fate 1 (MM6 explosion + its random item drop).
+ *   Any other end of an enemy a hit killed: call en_screw() once, when what it
+ *   clears away is gone (every enemy can drop a screw; not its shots and parts).
  *   fate 2 = vanish, 3 = MM6's big explosion ($25) without drop, 4 = Robot
  *   Master death (MM6's rings, then its victory / teleport / stage clear),
  *   5 = the small explosion without drop (MM2's death explosion $06, MM3's
@@ -362,6 +364,7 @@ int en_count(int stage, uint8_t mm2);         /* live objects of an MM2 kind */
 int en_slot_kind(int slot);                  /* [W3a] the kind type running in slot (children too), -1 none */
 int en_mm2_screen(int stage, int page);       /* MM2's screen of an MM6 page (Wily stages start later) */
 int en_spawn(int stage, uint8_t mm2, int x, int y, int right);   /* slot or -1 */
+void en_screw(int x, int y);                 /* a death without fate 1 / 7 (their explosions roll for it themselves): MM9's 24/256 for a small screw there */
 int en_run_now(int slot);                    /* its update now (first frame: drawn this frame); 1 ran */
 void en_set_speed(int slot, int vx, int vy);
 const uint8_t *en_mm2(void);

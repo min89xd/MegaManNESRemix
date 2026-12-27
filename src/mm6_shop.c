@@ -8,7 +8,9 @@
  *
  * Screws are MM6's E-tank object with two more kinds (mm6_tanks.c: placed ones come back with each visit, as in MM9,
  * dropped ones time out). In every stage a kill that MM6 leaves without an item (7/8) drops a small screw with
- * 24/224, which makes MM9's 24/256 of all kills; MM6's own items stay as frequent as they were.
+ * 24/224, which makes MM9's 24/256 of all kills; MM6's own items stay as frequent as they were. Enemies whose death has no item
+ * roll at all (big explosions, falling apart, mid-bosses: big_kill below, en_screw in mm6_enemies.c) have MM9's 24/256 too, and
+ * still nothing else (user, 2026-12-26: every enemy can drop screws, at this rate).
  *
  * The shop: B on the stage select. The select's loop goes on underneath (mm6_select.c hands every press over).
  *
@@ -31,6 +33,7 @@
 #include "mm6_net.h"
 #include "mm6_stats.h"
 #include "mm6_coop.h"
+#include "mm6_crossover.h"
 #include "mm6_enemies9x.h"
 #include "mm6_music.h"
 #include "mm6_music9.h"
@@ -268,12 +271,8 @@ static int trace(void) { static int on = -1; if (on < 0) on = getenv("MM6_SHOP_T
 #define TRACE(...) do { if (trace()) fprintf(stderr, "[shop] " __VA_ARGS__); } while (0)
 int mm6_shop_screws(void) { return S.own.screws; }
 void mm6_shop_add_screws(int n) { mm6_stats_add(STAT_SCREWS, n); int v = S.own.screws + n; S.own.screws = (uint16_t)(v > SCREWS_MAX ? SCREWS_MAX : v); TRACE("screws %d\n", S.own.screws); }
-int mm6_shop_drop_roll(unsigned r)
-{
-    static int force = -1;
-    if (force < 0) force = getenv("MM6_SCREW_DROP") != NULL;      /* QA */
-    return active() && (force || r % 224 < 24);
-}
+static int drop_forced(void) { static int force = -1; if (force < 0) force = getenv("MM6_SCREW_DROP") != NULL; return force; }   /* QA */
+int mm6_shop_drop_roll(unsigned r) { return active() && (drop_forced() || r % 224 < 24); }
 void mm6_shop_save(uint8_t b[MM6_SHOP_SAVE])
 {
     const Own *o = &S.own;
@@ -899,6 +898,41 @@ static int on_no_drop(uint16_t addr)
     cyc_mod_set_regs(&r);
     return 1;
 }
+/* A screw won by mm6_shop_kill_roll: made at once, or (every slot taken: Big Snakey's body and its explosions) when one is free */
+static struct { uint16_t x; uint8_t y, t; } s_due;       /* t: frames it still waits */
+static void due_screw(void)
+{
+    if (!s_due.t) return;
+    if (mm6_tanks_make_item(-1, 0x1D, MM6_TANK_SCREW_S, s_due.x, s_due.y)) { TRACE("screw at %d,%d\n", s_due.x, s_due.y); s_due.t = 0; }
+    else --s_due.t;
+}
+void mm6_shop_kill_roll(int x, int y)
+{
+    if (!active() || !(drop_forced() || mm6_tanks_random() % 256 < 24)) return;
+    s_due.x = (uint16_t)x; s_due.y = (uint8_t)y; s_due.t = 60;
+    due_screw();
+}
+/* MM6's own enemies that go in the big explosion (type $25, no item roll; the Gorilla Tank's gun: $7F): seen in the next
+ * object loop. Not those that only blow themselves up. */
+static uint8_t s_was[14];
+static int big_kill(int was)
+{
+    switch (was) {
+    case 0x10: case 0x2B: case 0x52: case 0x59: case 0x6E:    /* Squidon, Pooker, Gorilla Tank, Power Slam, Molier */
+    case 0xA2: case 0xB6: case 0xC5: case 0xCA: return 1;     /* Ben K, Rounder II, Dachone, Yaffu */
+    }
+    return 0;
+}
+static void big_kills(void)
+{
+    const int own = mm6_crossover_current() < 0 || R(0x51);
+    for (int i = 0; i < 14; ++i) {
+        const int t = R(0x03A8 + i), was = s_was[i];
+        s_was[i] = (uint8_t)t;
+        if (own && t != was && (t == 0x25 || t == 0x7F) && big_kill(was) && !R(0x04BC + i))
+            mm6_shop_kill_roll(R(0x0477 + i) << 8 | R(0x048E + i), R(0x04D3 + i));
+    }
+}
 /* 3F:E41C, the object loop: before any object runs */
 static int s_filled;                                    /* the charger filled a tank: its's own sound, when MM6's unit is through */
 static int on_objects(uint16_t addr)
@@ -907,6 +941,8 @@ static int on_objects(uint16_t addr)
     if (cyc_mod_isolated()) return 0;
     unhide();
     if (!active() || !in_stage_loop() || mm6_tanks_busy()) return 0;
+    due_screw();
+    big_kills();
     if (S.own.no_balancer && R(BALANCER)) W(BALANCER, 0);
     if (s_filled) { s_filled = 0; W(0xDC, SFX_ITEM); }
     eddie_tick();
@@ -1223,4 +1259,6 @@ NES_MOD_CONSTRUCTOR(keep_mm6_shop)
     MM6_KEEP("shop.slide", s_slide);
     MM6_KEEP("shop.slide-t", s_slide_t);
     MM6_KEEP("shop.filled", s_filled);
+    MM6_KEEP("shop.was", s_was);
+    MM6_KEEP("shop.due", s_due);
 }

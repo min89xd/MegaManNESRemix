@@ -23,6 +23,7 @@ This is a free fan project that runs as its own program on your computer. It con
 - **Wily's Megalopolis.** Finish every game to open it: all 49 castle stages in one run, in a different order every time. On Normal a
   game over lets you retry the stage, on Hard it ends the run, and on Expert you have one life.
 - **Two players**, on one screen, in split screen or online, in every game's stages. Online you both play on the host's save.
+- **A jukebox.** 231 songs from all eight games on the main menu. Shuffle them, repeat them, or line up your own queue.
 - **Modern comforts.** Widescreen, less slowdown and flicker, quick weapon switching, rewind, save states, CRT filters, three save
   slots and a page of statistics about how you play.
 
@@ -121,6 +122,7 @@ This is a free fan project that runs as its own program on your computer. It con
 
 - A computer with **Linux**, a **Mac with Apple silicon** (macOS 27.3 or newer), or **Windows** (64-bit). The Windows version is new and has
   only been tested with Wine on Linux, not on a real Windows computer.
+- Or a phone or tablet with **Android 8 or newer** (64-bit). New, and so far only tested on an emulator. [More about it](docs/ANDROID.md).
 - Your own copies of **all six NES games**, as `.nes` files. The game won't start if one is missing. The USA versions work, and so do the
   ones from the Virtual Console (USA) and the Mega Man Legacy Collection. The European and Japanese NES versions don't.
 - Your own copies of the WiiWare versions of **Mega Man 9 and Mega Man 10**, with all of their downloadable extras (DLC). USA, Europe and
@@ -130,12 +132,14 @@ Please don't ask for game files here. None are included, and none can be shared.
 
 ## Getting started
 
-Download the version for your computer from the [releases page](https://github.com/visions85/MegaManNESRemix/releases).
+Download the version for your computer or phone from the [releases page](https://github.com/visions85/MegaManNESRemix/releases).
 
 - **Linux and Windows:** unpack it and start `play.sh` (Linux) or `Play.bat` (Windows). Linux also needs the SDL2, FreeType and HarfBuzz
   libraries, which most systems have.
 - **Mac:** open the disk image and drag the game to Applications. The app is not signed with an Apple developer account, so macOS stops it
   the first time: allow it in System Settings, under Privacy & Security.
+- **Android:** get [the Android version](https://github.com/visions85/MegaManNESRemix/releases/tag/v0.97.2-android), open the `.apk` on your device
+  and allow the installation. Copy your games there too, with Mega Man 9 and 10 unpacked. [Step by step](docs/ANDROID.md#playing).
 
 **Show it your games.** The window that opens lists all eight. Click **Browse** beside each one: pick the `.nes` file for Mega Man 1 to 6,
 and the folder with your unpacked files for Mega Man 9 and 10. The game checks each pick and remembers it. On Linux and Windows you can also
@@ -215,6 +219,8 @@ You can also name your folders when you start it:
 build/MegaManNESRemix --mm-rom-dir "/path/to/your/games" --mm9-dir "/path/to/mm9" --mm10-dir "/path/to/mm10"
 ```
 
+**For Android**, see [here](docs/ANDROID.md#building).
+
 **On a Mac** you can also turn your build into a normal app in your Applications folder:
 
 ```bash
@@ -241,6 +247,8 @@ A game controller works, and you can change every button in OPTIONS. On the keyb
 | Esc | Settings menu |
 
 On the stage select, choose a page with Select to change games.
+
+On Android there are buttons on the screen, and Bluetooth and USB controllers work too: [all of them](docs/ANDROID.md#touch-controls).
 
 ## How finished is it?
 

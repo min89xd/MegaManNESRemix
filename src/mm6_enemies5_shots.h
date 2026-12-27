@@ -86,7 +86,7 @@ static inline int hits_self(Obj *o, int type)
     int r = hits5(o, type, &o->hp);
     if (r == 3) o->fate = 2;
     if (r == 2) {
-        if (o->slot != 8 && mm6_weapons_mm5_gravity_kill(o->slot)) { o->phase = EN5_FALL_UP; o->timer = 0; o->vx = o->vy = 0; o->cls = 0; }
+        if (o->slot != 8 && mm6_weapons_mm5_gravity_kill(o->slot)) { o->phase = EN5_FALL_UP; o->timer = 0; o->vx = o->vy = 0; o->cls = 0; en_screw(px(o->x), px(o->y)); }
         else o->fate = 1;
     }
     return r;

@@ -247,7 +247,7 @@ static void penpen_maker(Obj *o)
             int s = en_spawn(o->stage, o->kd->type, px(o->x) + ex[i], px(o->y) + ey[i], 0);
             if (s >= 0) { W(O_PHASE + s, PMK_EXPL); SFX(3, 0x27); }
             set_bg3(pal[i][0], pal[i][1], pal[i][2]);
-            if (i == 3) { o->fate = 2; return; }
+            if (i == 3) { o->fate = 2; en_screw(px(o->x), px(o->y)); return; }
         }
         ++o->timer;
         return;

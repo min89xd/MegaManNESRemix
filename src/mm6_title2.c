@@ -15,8 +15,8 @@
  *     teleports out and flies off, 62 frames, and MM2 starts again from the copyright: here, from the story.
  * The remix's changes: the "II" (rows 13-16, columns 13-18) is cleared and the NES REMIX strip (mm6_title_logo.h)
  * drawn on rows 13-14 from column 8 into BG tiles $80-$9B on palette 0 (0F 15 20 06: MM6's VI roles), attributes
- * $23DA-$23DD 0; NORMAL / DIFFICULT are never written (title_tile) and the remix's menu takes their place (mm6_save.c owns it): NEW GAME / OPTIONS on rows
- * 19 / 21, or CONTINUE / NEW GAME / OPTIONS on rows 18 / 20 / 22, in MM2's font ($C0 + letter), with MM2's
+ * $23DA-$23DD 0; NORMAL / DIFFICULT are never written (title_tile) and the remix's menu takes their place (mm6_save.c owns it): NEW GAME / JUKEBOX /
+ * OPTIONS on rows 18 / 20 / 22, with a save CONTINUE on row 16 before them, in MM2's font ($C0 + letter), with MM2's
  * blinking cursor (tile $A2, attribute 1, X $30) on mm6_save.c's row. Its menu sounds are MM2's ($2F, $3A).
  *
  * State: the savestate record "mm6.title2" (no NES RAM claimed); nametables / CHR are PPU state. */
@@ -36,6 +36,7 @@
 #define W(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
 
 void mm6_save_title_menu(int *rows, int *row);           /* mm6_save.c: 0 rows = no menu yet */
+const char *mm6_save_title_label(int i);                 /* its rows' words, "" past the last */
 
 /* ---- MM2 labels (bank $0D unless named) ------------------------------------------------------------------- */
 enum {
@@ -255,9 +256,11 @@ static void text_line(void)                              /* prologue_text_column
     S.gc = (uint8_t)y;
 }
 /* a tile of the title's nametable (row r, column c), as $B2F1 holds it, but with NORMAL / DIFFICULT left out:
- * the remix's menu takes their place */
+ * the remix's menu takes their place, and PRESS START (row 24, columns 6-16) stands two rows lower, clear of it (user, 2026-12-27) */
 static uint8_t title_tile(unsigned r, unsigned c)
 {
+    if (c >= 6 && c < 17 && r == 24) return 0;
+    if (c >= 6 && c < 17 && r == 26) r = 24;
     if ((r == 19 && c >= 8 && c < 14) || (r == 21 && c >= 8 && c < 17)) return 0;
     return d(A_TITLE_NT + ((r ^ 0x1F) << 5) + c);
 }
@@ -312,14 +315,15 @@ static int menu(void)
     if (!rows) return 0;
     if (S.rows != rows) {
         S.rows = (uint8_t)rows;
-        static const char *const k3[5] = {"CONTINUE", "", "NEW GAME", "", "OPTIONS"};
-        static const char *const k2[5] = {"", "NEW GAME", "", "OPTIONS", ""};
-        for (unsigned i = 0; i < 5; ++i) text(18 + i, rows == 3 ? k3[i] : k2[i]);
+        const unsigned top = rows == 4 ? 16 : 18;        /* (PRESS START is on row 26: title_tile) */
+        for (unsigned i = 16; i < 24; ++i) text(i, i >= top && !((i - top) & 1) ? mm6_save_title_label((int)(i - top) / 2) : "");
+        const uint8_t a = d(A_TITLE_NT + 0x3F - 0x23);   /* rows 16-17, columns 12-15: the palette of rows 18-19 (the II's was another) */
+        ppu(0x23E3, (uint8_t)((a & 0xF0) | a >> 4));
     }
     int moved = S.row != row;
     S.row = (uint8_t)row;
     S.oam[0x81] = CUR_TILE; S.oam[0x82] = CUR_ATTR; S.oam[0x83] = CUR_X;     /* title_cursor_oam_data */
-    S.oam[0x80] = (S.fc & 8) ? (uint8_t)((rows == 3 ? 0x90 : 0x98) + 0x10 * row) : 0xF8;
+    S.oam[0x80] = (S.fc & 8) ? (uint8_t)((rows == 4 ? 0x80 : 0x90) + 0x10 * row) : 0xF8;
     return moved;
 }
 
