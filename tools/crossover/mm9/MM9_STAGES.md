@@ -4,8 +4,8 @@ Source: the player's own Mega Man 9 (WiiWare, USA), decrypted and unpacked. No g
 repository: `src/mm6_crossover9.c` holds offsets, a file checksum and the route of each ported stage.
 
 Run: `--mm9-dir DIR --mm2-stage concrete` (or magma, hornet, galaxy, tornado, jewel, splash, plug). Route: `tools/crossover/qa/routes/mm9-concrete.route`
-(pad only, start to the boss room). DIR holds `st01.bin` - `st08.bin`, `shp.bin` (the shop), `rockman9.brsar` (music and sounds; without it MM6's play), `wsc_nrm.bin`, `obj_dat.bin` and `obj_fnt.bin` (without the last three: terrain only), `demo03.bin`, `demo04.bin`, `demo05.bin`, `dm04_txt_en.bin`, `m_demo01_en.bin`, `font_pal.bin` (castle map and ending; without one of them neither comes), or is a folder above `02_0000000d/` or
-`game/02_0000000d/`. Needed to play since 2026-12-25; headless runs go without it, and then nothing else changes.
+(pad only, start to the boss room). DIR holds `st01.bin` - `st08.bin`, `shp.bin` (the shop), `rockman9.brsar` (music and sounds; without it MM6's play), `wsc_nrm.bin`, `obj_dat.bin` and `obj_fnt.bin` (without the last three: terrain only), `demo03.bin`, `demo04.bin`, `demo05.bin`, `dm04_txt_en.bin`, `m_demo01_en.bin`, `font_pal.bin` (castle map and ending; without one of them neither comes), on their own or in the `.app` archives, at any depth (`src/mm6_versions.c`; any region).
+Needed to play since 2026-12-25; headless runs go without it, and then nothing else changes.
 
 What is not the same as in Mega Man 9 is listed in [DIFFERENCES.md](DIFFERENCES.md): change it with every change that adds, removes or
 finds a difference.

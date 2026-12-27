@@ -4,6 +4,7 @@
  * supplies (or 0xFF filler), so save states and netplay stay reproducible:
  * the engine's PRG hash covers the whole expanded image. No ROM bytes are
  * shipped with this mod. */
+#include "mm6_versions.h"
 #include "mm6_scene9.h"   /* [MM9] */
 #include "mm6_stats.h"
 #include "mm6_set1.h"   /* [H1] */
@@ -150,15 +151,8 @@ static uint32_t fnv(const uint8_t *p, size_t n)
 
 int mm6_crossover_set_mm2_rom(const char *path)
 {
-    FILE *f = fopen(path, "rb");
-    if (!f) return 0;
-    uint8_t head[16];
-    uint8_t *prg = malloc(MM2_PRG_SIZE);
-    int ok = prg && fread(head, 1, 16, f) == 16 && !memcmp(head, "NES\x1a", 4) &&
-             head[4] == 16 && !(head[6] & 4) && fread(prg, 1, MM2_PRG_SIZE, f) == MM2_PRG_SIZE &&
-             fnv(prg, MM2_PRG_SIZE) == MM2_PRG_FNV;
-    fclose(f);
-    if (!ok) { free(prg); fprintf(stderr, "[crossover] %s is not Mega Man 2 (USA)\n", path); return 0; }
+    uint8_t *prg = mm6_rom_payload(path, 2, MM2_PRG_SIZE);
+    if (!prg || fnv(prg, MM2_PRG_SIZE) != MM2_PRG_FNV) { free(prg); fprintf(stderr, "[crossover] %s is not Mega Man 2 (USA)\n", path); return 0; }
     free(s_mm2); s_mm2 = prg;
     return 1;
 }
@@ -168,15 +162,10 @@ const uint8_t *mm6_crossover_mm2(void) { return s_mm2; }
 
 int mm6_crossover_set_mm3_rom(const char *path)
 {
-    FILE *f = fopen(path, "rb");
-    if (!f) return 0;
-    uint8_t head[16];
-    uint8_t *rom = malloc(MM3_PRG_SIZE + MM3_CHR_SIZE);
-    int ok = rom && fread(head, 1, 16, f) == 16 && !memcmp(head, "NES\x1a", 4) && head[4] == 16 && head[5] == 16 &&
-             !(head[6] & 4) && fread(rom, 1, MM3_PRG_SIZE + MM3_CHR_SIZE, f) == MM3_PRG_SIZE + MM3_CHR_SIZE &&
-             fnv(rom, MM3_PRG_SIZE) == MM3_PRG_FNV && fnv(rom + MM3_PRG_SIZE, MM3_CHR_SIZE) == MM3_CHR_FNV;
-    fclose(f);
-    if (!ok) { free(rom); fprintf(stderr, "[crossover] %s is not Mega Man 3 (USA)\n", path); return 0; }
+    uint8_t *rom = mm6_rom_payload(path, 3, MM3_PRG_SIZE + MM3_CHR_SIZE);
+    if (!rom || fnv(rom, MM3_PRG_SIZE) != MM3_PRG_FNV || fnv(rom + MM3_PRG_SIZE, MM3_CHR_SIZE) != MM3_CHR_FNV) {
+        free(rom); fprintf(stderr, "[crossover] %s is not Mega Man 3 (USA)\n", path); return 0;
+    }
     free(s_mm3); s_mm3 = rom;
     return 1;
 }

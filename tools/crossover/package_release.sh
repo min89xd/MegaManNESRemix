@@ -13,9 +13,9 @@ case "$KIND" in linux) EXE=MegaManNESRemix; NAME="MegaManNESRemix-$VERSION-linux
 T="$OUT/$NAME"; [ ! -e "$T" ] || { echo "$T is there already" >&2; exit 1; }
 mkdir -p "$T/mods" "$T/licenses" "$T/roms" "$T/mm9" "$T/mm10"
 cp "$BUILD/$EXE" "$T/"; cp -R "$BUILD/assets" "$BUILD/shader-presets" "$T/"; cp -R "$BUILD/mods/packages" "$T/mods/packages"
-echo "Put your six Mega Man .nes files (USA) here. They can have any name." > "$T/roms/PUT YOUR NES GAMES HERE.txt"
-echo "Put your unpacked Mega Man 9 files here: the folder 'game' and, beside it, the folder 'dlc'." > "$T/mm9/PUT MEGA MAN 9 HERE.txt"
-echo "Put your unpacked Mega Man 10 files here: the folder 'game' and, beside it, the folder 'dlc'." > "$T/mm10/PUT MEGA MAN 10 HERE.txt"
+echo "Put your six Mega Man .nes files here (USA, Virtual Console USA or Legacy Collection). They can have any name." > "$T/roms/PUT YOUR NES GAMES HERE.txt"
+echo "Put your unpacked Mega Man 9 files here, the game and its DLC, in any folders. Not the .wad files: unpack them first." > "$T/mm9/PUT MEGA MAN 9 HERE.txt"
+echo "Put your unpacked Mega Man 10 files here, the game and its DLC, in any folders. Not the .wad files: unpack them first." > "$T/mm10/PUT MEGA MAN 10 HERE.txt"
 
 L="$T/licenses"; cp "$ROOT/LICENSE" "$L/MegaManNESRemix-LICENSE.txt"; cp "$ROOT/PERMISSIONS.md" "$L/"; cp "$ROOT/nesrecomp/LICENSE" "$L/NESRecomp-LICENSE.txt"
 cp "$ROOT/recomp-ui/LICENSE" "$L/recomp-ui-LICENSE.txt"; cp "$ROOT/recomp-ui/src/third_party/imgui/LICENSE.txt" "$L/ImGui-LICENSE.txt"
@@ -48,9 +48,10 @@ Mega Man NES Remix $VERSION
 
 1. Start $START. The window that opens lists the eight games it needs.
 2. Click Browse beside each one:
-   - Mega Man 1 to 6: your own copy of the NES game (USA, .nes). The file can have any name.
-   - Mega Man 9 and 10: the folder with your own unpacked files (USA, WiiWare). In it are the folder "game" and, beside it, "dlc" with
-     all the downloads.
+   - Mega Man 1 to 6: your own copy of the NES game (.nes; USA, Virtual Console USA or Legacy Collection). It can have any name.
+   - Mega Man 9 and 10: the folder with your own unpacked WiiWare files (USA, Europe or Japan), the game and all its downloads.
+     The game can't read .wad files. How to unpack them, and help when a game isn't recognized:
+     https://github.com/visions85/MegaManNESRemix#mega-man-9-and-10
 3. When all eight have a check mark, click PLAY. The game remembers your picks.
 
 Or put the .nes files in the folder "roms", and the Mega Man 9 and 10 files in "mm9" and "mm10". The game finds them there by itself.

@@ -10,6 +10,7 @@
  * tower into space, where the station gets its own lightning. All of it follows from the clock.
  *
  * Host: as mm6_scene9.c, through that file's hook functions; its picture and drawing are used too. State: "mm6.scene10". */
+#include "mm6_versions.h"
 #include "mm6_scene10.h"
 #include "mm6_net.h"
 #include "mm6_scene10_int.h"
@@ -56,7 +57,6 @@ static const struct { const char *name; uint32_t size, fnv; int slot; } k_file[F
 static uint8_t *s_file[FILES];
 static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 static unsigned be16(const uint8_t *p) { return (unsigned)(p[0] << 8 | p[1]); }
-static uint32_t fnv(const uint8_t *p, size_t n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *p++) * 16777619u; return h; }
 
 /* [T10] the opening and the title, on their own: without them only MM10's title is not there */
 enum { TITLES = 4 };
@@ -64,17 +64,13 @@ static const struct { const char *name; uint32_t size, fnv; int slot; } k_title[
     {"dm00.bin", 75912, 0x1A245497, F10_STORY}, {"dm00_txt_en.bin", 22688, 0x80639902, F10_STXT},
     {"title_en.bin", 24104, 0x9A7925B3, F10_TITLE}, {"gm_menu_en.bin", 4228, 0xC8CA7915, F10_MENU}};
 static uint8_t *s_title[TITLES];
-static void load_title(const char *dir)
+static void load_title(void)
 {
     uint8_t *d[TITLES] = {0};
     int ok = 1;
     for (int i = 0; ok && i < TITLES; ++i) {
-        char path[1100];
-        FILE *f = snprintf(path, sizeof path, "%s/%s", dir, k_title[i].name) < (int)sizeof path ? fopen(path, "rb") : NULL;
-        d[i] = f ? malloc(k_title[i].size) : NULL;
-        ok = d[i] && fread(d[i], 1, k_title[i].size, f) == k_title[i].size && fgetc(f) == EOF && fnv(d[i], k_title[i].size) == k_title[i].fnv;
-        if (f) fclose(f);
-        if (!ok) fprintf(stderr, "[scene10] %s is missing or not Mega Man 10 (USA, WiiWare)'s: its title is not among the titles\n", path);
+        ok = (d[i] = mm6_wii_file(10, k_title[i].size, k_title[i].fnv, NULL)) != NULL;
+        if (!ok) fprintf(stderr, "[scene10] Mega Man 10's %s was not found, or is changed: its title is not among the titles\n", k_title[i].name);
     }
     for (int i = 0; i < TITLES; ++i) {
         if (!ok) { free(d[i]); continue; }
@@ -86,19 +82,15 @@ static void load_title(const char *dir)
     s_title_loaded |= ok;
 }
 
-int mm6_scene10_load(const char *dir)
+int mm6_scene10_load(void)
 {
-    load_title(dir);
-    mm6_psel_load(dir);                                              /* [PSEL] */
+    load_title();
+    mm6_psel_load();                                                 /* [PSEL] */
     uint8_t *d[FILES] = {0};
     int ok = 1;
     for (int i = 0; ok && i < FILES; ++i) {                          /* exactly the files known: no other checks of them are needed */
-        char path[1100];
-        FILE *f = snprintf(path, sizeof path, "%s/%s", dir, k_file[i].name) < (int)sizeof path ? fopen(path, "rb") : NULL;
-        d[i] = f ? malloc(k_file[i].size) : NULL;
-        ok = d[i] && fread(d[i], 1, k_file[i].size, f) == k_file[i].size && fgetc(f) == EOF && fnv(d[i], k_file[i].size) == k_file[i].fnv;
-        if (f) fclose(f);
-        if (!ok) fprintf(stderr, "[scene10] %s is missing or not Mega Man 10 (USA, WiiWare)'s: no castle map, no ending\n", path);
+        ok = (d[i] = mm6_wii_file(10, k_file[i].size, k_file[i].fnv, NULL)) != NULL;
+        if (!ok) fprintf(stderr, "[scene10] Mega Man 10's %s was not found, or is changed: no castle map, no ending\n", k_file[i].name);
     }
     for (int i = 0; i < FILES; ++i) {
         if (!ok) { free(d[i]); continue; }

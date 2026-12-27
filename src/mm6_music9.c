@@ -20,6 +20,7 @@
 #ifndef M10
 #define M10 0                                           /* [MM10] mm6_music10.c builds this file again with M10 1: MM10's archive */
 #endif
+#include "mm6_versions.h"
 #include "mm6_music9.h"
 #include "mm6_net.h"
 #include <math.h>
@@ -159,22 +160,11 @@ static int instrument(int prg, int key, Inst *o)
     }
     return 0;
 }
-int mm6_music9_load(const char *dir)
+int mm6_music9_load(void)
 {
-    char path[1100];
-    if (snprintf(path, sizeof path, "%s/" FILE_NAME, dir) >= (int)sizeof path) return 0;
-    FILE *f = fopen(path, "rb");
-    uint8_t *d = f ? malloc(FILE_SIZE) : NULL;
-    uint32_t h = 2166136261u;
-    int ok = d && fread(d, 1, FILE_SIZE, f) == FILE_SIZE && fgetc(f) == EOF;
-    if (f) fclose(f);
-    for (uint32_t i = 0; ok && i < FILE_SIZE; ++i) h = (h ^ d[i]) * 16777619u;
-    if (!ok || h != FILE_FNV) {
-        free(d);
-        fprintf(stderr, TAG " %s is missing or not Mega Man %d (USA, WiiWare)'s: its stages play Mega Man 6's music and sounds\n", path, GAME_N);
-        return 0;
-    }
-    mm6_net_file(h);
+    uint8_t *d = mm6_wii_file(GAME_N, FILE_SIZE, FILE_FNV, NULL);
+    if (!d) { fprintf(stderr, TAG " Mega Man %d's " FILE_NAME " was not found, or is changed: its stages play Mega Man 6's music and sounds\n", GAME_N); return 0; }
+    mm6_net_file(FILE_FNV);
     for (int i = 0; i < s_waves; ++i) free(s_wave[i].pcm);
     free(D);
     D = d;

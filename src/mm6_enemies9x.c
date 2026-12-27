@@ -19,6 +19,7 @@
  * and while it moves (frames 0 and 1, 8 ticks each), not while it dips. MM9 sets the block 1 px lower than its
  * placement; MM6 draws every sprite 1 px low, so that is left out. MM9's sounds ($38 / $39) are not here yet.
  * State: phase (below), timer = the dip, aux = the light's tick, vy; all in the object's RAM. */
+#include "mm6_versions.h"
 #include "cyc_core.h"
 #include "mm6_coop.h"
 #include "mm6_net.h"
@@ -241,103 +242,69 @@ static const struct { const char *name; uint32_t size, fnv; } k_file10[NALL10] =
     {"o188.bin", 308, 0x3551f488u}, {"o189.bin", 72, 0xa9c4523eu},
     {"wsc_ato.bin", 8760, 0x6aaab8c9u}};                 /* [E10] Endless Attack's placements */
 static uint8_t *s_file10[NALL10];
-static char s_special10[MM6X_SPEC10_STAGES][1024];       /* [MM10] the special stages' folders, "" without them */
-static char s_endless10[1024];                           /* [E10] the folder of st11.bin and wsc_ato.bin, "" without them */
-static char s_dir10[1024];                               /* [MM10] the folder they were found in ("" none) */
-static char s_special[1024];                             /* the folder of the special stage's files, "" without them */
-static char s_endless[1024];                             /* [E9] Endless Attack's (st0d.bin, wsc_ato.bin), "" without them */
+static uint8_t s_special10[MM6X_SPEC10_STAGES];          /* [MM10] the special stages' files are there */
+static uint8_t s_endless10;                              /* [E10] wsc_ato.bin is */
+static uint8_t s_special, s_endless;                     /* the same of Mega Man 9 */
 static int s_mode;                                       /* 0 normal, 1 Hero, 2 Superhero */
 
 static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 static unsigned be16(const uint8_t *p) { return (unsigned)p[0] << 8 | p[1]; }
 
-static int load_file(int i, const char *path)
+static int load_file(int i)
 {
     const int g10 = i >= NALL;                           /* [MM10] NALL + i: its file i */
     if (g10) i -= NALL;
-    uint32_t n = g10 ? k_file10[i].size : k_file[i].size, h = 2166136261u;
-    FILE *f = fopen(path, "rb");
-    uint8_t *d = f ? malloc(n) : NULL;
-    int ok = d && fread(d, 1, n, f) == n && fgetc(f) == EOF;
-    if (f) fclose(f);
-    for (uint32_t b = 0; ok && b < n; ++b) h = (h ^ d[b]) * 16777619u;
-    if (!ok || h != (g10 ? k_file10[i].fnv : k_file[i].fnv)) { free(d); return 0; }
+    const uint32_t h = g10 ? k_file10[i].fnv : k_file[i].fnv;
+    uint8_t *d = mm6_wii_file(g10 ? 10 : 9, g10 ? k_file10[i].size : k_file[i].size, h, NULL);
+    if (!d) return 0;
     mm6_net_file(h);
     uint8_t **to = g10 ? &s_file10[i] : &s_file[i];
     free(*to);
     *to = d;
     return 1;
 }
-/* [MM10] its three object files, beside its stage files */
-int mm6_en10x_load(const char *dir)
+static int load_own(int game)                            /* the three files of the game itself */
 {
-    char path[1100];
     for (int i = 0; i < NFILE; ++i) {
-        if (snprintf(path, sizeof path, "%s/%s", dir, k_file10[i].name) >= (int)sizeof path) return 0;
-        if (load_file(NALL + i, path)) continue;
-        fprintf(stderr, "[crossover] %s is missing or not Mega Man 10 (USA, WiiWare)'s: its stages have no objects\n", path);
+        if (load_file(game == 10 ? NALL + i : i)) continue;
+        fprintf(stderr, "[crossover] Mega Man %d's %s was not found, or is changed: its stages have no objects\n", game, game == 10 ? k_file10[i].name : k_file[i].name);
         return 0;
     }
-    snprintf(s_dir10, sizeof s_dir10, "%s", dir);
-    /* the DLC's special stages: beside the others, or in "dlc" next to the game's folder (as unpacked: dlc/03_00000003, 04, 05) */
-    static const char *const up[] = {"", "/dlc", "/../dlc", "/../../dlc"}, *const sub[3] = {"/03_00000003", "/04_00000004", "/05_00000005"};
+    return 1;
+}
+/* [MM10] its object files, and the DLC's */
+int mm6_en10x_load(void)
+{
     static const uint8_t obj[3][2] = {{F10_O185, F10_F185}, {F10_O186, F10_O187}, {F10_O188, F10_O189}};
-    for (int s = 0; s < MM6X_SPEC10_STAGES; ++s)
-        for (int q = 0; q < 8 && !s_special10[s][0]; ++q) {
-            if (snprintf(s_special10[s], sizeof s_special10[s], "%s%s%s", dir, up[q / 2], q & 1 ? sub[s] : "") >= (int)sizeof s_special10[s]) { s_special10[s][0] = 0; break; }
-            for (int i = 0; i < 3 && s_special10[s][0]; ++i) {
-                const int f = i ? obj[s][i - 1] : F10_SP + s;
-                if (snprintf(path, sizeof path, "%.1000s/%s", s_special10[s], k_file10[f].name) >= (int)sizeof path || !load_file(NALL + f, path)) s_special10[s][0] = 0;
-            }
-        }
-    for (int q = 0; q < 8 && !s_endless10[0]; ++q) {     /* [E10] */
-        if (snprintf(s_endless10, sizeof s_endless10, "%s%s%s", dir, up[q / 2], q & 1 ? "/02_00000002" : "") >= (int)sizeof s_endless10) { s_endless10[0] = 0; break; }
-        if (snprintf(path, sizeof path, "%.1000s/%s", s_endless10, k_file10[F10_ATO].name) >= (int)sizeof path || !load_file(NALL + F10_ATO, path)) s_endless10[0] = 0;
-    }
+    if (!load_own(10)) return 0;
+    for (int s = 0; s < MM6X_SPEC10_STAGES; ++s) s_special10[s] = load_file(NALL + F10_SP + s) && load_file(NALL + obj[s][0]) && load_file(NALL + obj[s][1]);
+    s_endless10 = (uint8_t)load_file(NALL + F10_ATO);    /* [E10] */
     return 1;
 }
-const char *mm6_en10x_endless_dir(void) { return s_endless10[0] ? s_endless10 : NULL; }
-const char *mm6_en10x_special_dir(int i) { return i >= 0 && i < MM6X_SPEC10_STAGES && s_special10[i][0] ? s_special10[i] : NULL; }
-const char *mm6_en10x_dir(void) { return s_dir10[0] ? s_dir10 : NULL; }
-int mm6_en9x_load(const char *dir)
+int mm6_en10x_has_endless(void) { return s_endless10; }
+int mm6_en10x_has_special(int i) { return i >= 0 && i < MM6X_SPEC10_STAGES && s_special10[i]; }
+int mm6_en9x_load(void)
 {
-    char path[1100];
-    for (int i = 0; i < NFILE; ++i) {
-        if (snprintf(path, sizeof path, "%s/%s", dir, k_file[i].name) >= (int)sizeof path) return 0;
-        if (load_file(i, path)) continue;
-        fprintf(stderr, "[crossover] %s is missing or not Mega Man 9 (USA, WiiWare)'s: its stages have no objects\n", path);
-        return 0;
-    }
-    /* the DLC's: beside the others, or in a "dlc" folder next to the game's (as unpacked: dlc/02_00000002/wsc_hrd.bin) */
-    static const char *const up[] = {"", "/dlc", "/../dlc", "/../../dlc"}, *const sub[2] = {"/02_00000002", "/03_00000003"};
-    for (int m = 0; m < 2; ++m)
-        for (int q = 0; q < 8 && !s_file[F_HRD + m]; ++q)
-            if (snprintf(path, sizeof path, "%s%s%s/%s", dir, up[q / 2], q & 1 ? sub[m] : "", k_file[F_HRD + m].name) < (int)sizeof path) load_file(F_HRD + m, path);
-    for (int q = 0; q < 8 && !s_special[0]; ++q) {
-        if (snprintf(s_special, sizeof s_special, "%s%s%s", dir, up[q / 2], q & 1 ? "/05_00000005" : "") >= (int)sizeof s_special) break;
-        for (int i = F_SPW; i <= F_SPF; ++i)
-            if (snprintf(path, sizeof path, "%.1000s/%s", s_special, k_file[i].name) >= (int)sizeof path || !load_file(i, path)) { s_special[0] = 0; break; }
-    }
-    for (int q = 0; q < 8 && !s_endless[0]; ++q) {      /* [E9] */
-        if (snprintf(s_endless, sizeof s_endless, "%s%s%s", dir, up[q / 2], q & 1 ? "/04_00000004" : "") >= (int)sizeof s_endless) break;
-        if (snprintf(path, sizeof path, "%.1000s/%s", s_endless, k_file[F_ATO].name) >= (int)sizeof path || !load_file(F_ATO, path)) s_endless[0] = 0;
-    }
+    if (!load_own(9)) return 0;
+    load_file(F_HRD); load_file(F_EXP);
+    s_special = load_file(F_SPW) && load_file(F_SPO) && load_file(F_SPF);
+    s_endless = (uint8_t)load_file(F_ATO);               /* [E9] */
     return 1;
 }
-/* the folders' files go (mm6_crossover_forget_wii): the downloads are looked for only while they are not there */
+/* the folder's files go (mm6_crossover_forget_wii) */
 void mm6_en9x_forget(void)
 {
     for (int i = 0; i < NALL; ++i) { free(s_file[i]); s_file[i] = NULL; }
-    s_special[0] = s_endless[0] = 0;
+    s_special = s_endless = 0;
 }
 void mm6_en10x_forget(void)
 {
     for (int i = 0; i < NALL10; ++i) { free(s_file10[i]); s_file10[i] = NULL; }
-    for (int i = 0; i < MM6X_SPEC10_STAGES; ++i) s_special10[i][0] = 0;
-    s_endless10[0] = s_dir10[0] = 0;
+    memset(s_special10, 0, sizeof s_special10);
+    s_endless10 = 0;
 }
-const char *mm6_en9x_special_dir(void) { return s_special[0] ? s_special : NULL; }
-const char *mm6_en9x_endless_dir(void) { return s_endless[0] ? s_endless : NULL; }
+int mm6_en9x_has_special(void) { return s_special; }
+int mm6_en9x_has_endless(void) { return s_endless; }
 int mm6_en9x_modes(void) { return !s_file[F_WSC] ? 0 : 1 | (s_file[F_HRD] ? 2 : 0) | (s_file[F_EXP] ? 4 : 0); }
 void mm6_en9x_set_mode(int mode) { s_mode = mode; }
 /* part i of file f: its data, *len its length */

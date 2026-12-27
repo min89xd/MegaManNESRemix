@@ -37,6 +37,7 @@
  *   tile art program $8E).
  * - MM4's sprite split line (Toad's rain, Pharaoh's quicksand): on_split.
  * Runtime state is in RAM or in the "mm6.crossover4" savestate record. */
+#include "mm6_versions.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover4.h"
 #include "mm6_crossover5.h"
@@ -77,14 +78,8 @@ int mm6_crossover_is_mm4(const uint8_t *file, size_t n)
 }
 int mm6_crossover_set_mm4_rom(const char *path)
 {
-    FILE *f = fopen(path, "rb");
-    if (!f) return 0;
-    uint8_t head[16];
-    uint8_t *prg = malloc(MM4_PRG_SIZE);
-    int ok = prg && fread(head, 1, 16, f) == 16 && !memcmp(head, "NES\x1a", 4) && head[4] == 32 && head[5] == 0 &&
-             !(head[6] & 4) && fread(prg, 1, MM4_PRG_SIZE, f) == MM4_PRG_SIZE && fnv_masked(prg) == MM4_PRG_FNV;
-    fclose(f);
-    if (!ok) { free(prg); fprintf(stderr, "[crossover] %s is not Mega Man 4 (USA)\n", path); return 0; }
+    uint8_t *prg = mm6_rom_payload(path, 4, MM4_PRG_SIZE);
+    if (!prg || fnv_masked(prg) != MM4_PRG_FNV) { free(prg); fprintf(stderr, "[crossover] %s is not Mega Man 4 (USA)\n", path); return 0; }
     free(s_mm4); s_mm4 = prg;
     return 1;
 }

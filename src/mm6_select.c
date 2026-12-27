@@ -17,6 +17,8 @@
 #include "cyc_recomp.h"          /* cyc_native_prg_hash, cyc_native_cart_hash */
 #include "../../common/nes_cart.h"
 #include "mm6_select.h"
+#include "mm6_versions.h"
+#include <sys/stat.h>
 #include "mm6_sellook.h"
 #include "mm6_char.h"
 #include "mm6_bass.h"
@@ -686,17 +688,6 @@ static void fit_list(Page *p, int game, const Mm6SelBoss *list, int nlist)
 /* ---- ROMs ------------------------------------------------------------------ */
 static uint32_t fnv(const uint8_t *d, size_t n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *d++) * 16777619u; return h; }
 
-static uint8_t *read_file(const char *path, size_t *size)
-{
-    FILE *f = fopen(path, "rb");
-    if (!f) return NULL;
-    fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
-    uint8_t *d = n > 0 && n <= 0x100000 ? malloc((size_t)n) : NULL;
-    if (d && fread(d, 1, (size_t)n, f) != (size_t)n) { free(d); d = NULL; }
-    fclose(f);
-    *size = d ? (size_t)n : 0;
-    return d;
-}
 static int which_game(const uint8_t *d, size_t n)       /* 1-5, 0 none of them */
 {
     const uint32_t h = fnv(d, n);
@@ -706,7 +697,7 @@ static int which_game(const uint8_t *d, size_t n)       /* 1-5, 0 none of them *
 int mm6_select_add_rom(const char *path, int game)
 {
     size_t n;
-    uint8_t *d = read_file(path, &n);
+    uint8_t *d = mm6_rom_read(path, &n, NULL);
     if (!d) return 0;
     int found = which_game(d, n);
     if (game && game != found) found = 0;
@@ -715,11 +706,12 @@ int mm6_select_add_rom(const char *path, int game)
     return found;
 }
 
-static int is_nes(const char *name)   /* .nes or .NES */
+/* a file as large as a NES game, whatever its name ends in (.nes, .rom, nothing) */
+static int is_rom(const char *dir, const char *name)
 {
-    const size_t len = strlen(name);
-    if (len < 5 || name[len - 4] != '.') return 0;
-    return (name[len - 3] | 32) == 'n' && (name[len - 2] | 32) == 'e' && (name[len - 1] | 32) == 's';
+    char path[4096];
+    struct stat st;
+    return snprintf(path, sizeof path, "%s/%s", dir, name) < (int)sizeof path && !stat(path, &st) && S_ISREG(st.st_mode) && st.st_size >= 0x20000 && st.st_size <= 0x100000;
 }
 /* the same comparison as the engine makes when it loads the cartridge: the program data and the board */
 static int is_mm6(const uint8_t *d, size_t n)
@@ -731,7 +723,7 @@ static int is_mm6(const uint8_t *d, size_t n)
 int mm6_select_identify(const char *path)
 {
     size_t n;
-    uint8_t *d = read_file(path, &n);
+    uint8_t *d = mm6_rom_read(path, &n, NULL);
     const int g = !d ? 0 : is_mm6(d, n) ? 6 : which_game(d, n);
     free(d);
     return g;
@@ -744,20 +736,37 @@ void mm6_select_scan_dir(const char *dir, Mm6RomPaths out)
     struct dirent *e;
     while ((e = readdir(d))) {
         char path[sizeof out[0]];
-        if (!is_nes(e->d_name) || snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= (int)sizeof path) continue;
+        if (!is_rom(dir, e->d_name) || snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= (int)sizeof path) continue;
         const int g = mm6_select_identify(path);
         if (g && (!out[g][0] || strcmp(path, out[g]) < 0)) memcpy(out[g], path, sizeof path);   /* two copies: always the same one */
     }
     closedir(d);
 }
 
+/* the releases that cannot be used, by game: "European" */
+void mm6_select_scan_other(const char *dir, const char *out[6])
+{
+    for (int i = 0; i < 6; ++i) out[i] = NULL;
+    DIR *d = opendir(dir);
+    if (!d) return;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        char path[4096];
+        Mm6RomFact is;
+        size_t n;
+        if (!is_rom(dir, e->d_name) || snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= (int)sizeof path) continue;
+        free(mm6_rom_read(path, &n, &is));
+        if (is.kind == MM6_ROM_OTHER) out[is.game - 1] = is.label;
+    }
+    closedir(d);
+}
 int mm6_select_add_dir(const char *dir)
 {
     DIR *d = opendir(dir);
     if (!d) return 0;
     struct dirent *e; int any = 0;
     while ((e = readdir(d))) {
-        if (!is_nes(e->d_name)) continue;
+        if (!is_rom(dir, e->d_name)) continue;
         char path[4096]; snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
         int g = mm6_select_add_rom(path, 0);
         if (g == 2 && !mm6_crossover_has_mm2()) mm6_crossover_set_mm2_rom(path);
