@@ -254,6 +254,7 @@ Branch `crossover/mm9-proto` (2026-12-20). He is upstream's Proto Man (`mm6_prot
 | The full shot is 7/6 as fast as Mega Man's (MM9: $700 against $600), carried in the shot's x fraction since MM6 moves shots by whole pixels: the same | — |
 | Charging keeps his colours and flashes them light every 2 frames; MM9 has a palette row of its own for him | choice |
 | With MM9's files: the whistle when READY shows, SE_BLUES_CHARGE when MM6 starts its charge sound (MM6's full-charge time, not MM9's $20), SE_BLUES_SHOT on a full shot. Without them, MM6's sounds | choice |
+| His held charge does not silence the music's pulse 2 and noise, as MM9's effect rule does; no charge does in any stage (user, 2026-12-26: `../STAGE_SOUNDS.md`) | choice |
 | His charge times and shot sizes are MM6's (MM9: buster full at $60, hit boxes 6×6 / 8×8 / 16×8) | choice |
 | He has MM6's Jet form from the start (the pause menu offers it; MM6 ties it to one of its Robot Masters). MM9 gives him his Proto Jet; MM6's Jet is the nearest, drawn with his head on MM6's Jet armour | choice |
 | With Proto Man chosen, the MM9 page has no version menu: its stages start in the normal version (Hero / Superhero are chosen as Mega Man) | choice |

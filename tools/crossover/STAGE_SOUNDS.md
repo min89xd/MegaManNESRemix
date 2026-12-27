@@ -43,6 +43,20 @@ A killed enemy adds MM4 $27 / MM5 $2B (`take_hits`). MM1-3, 9 and 10 have no cha
 and `hum_frame` ends the hum when the charge does (it loops until another MM6 sound replaces it). MM6's weapons and the
 Rush adaptors keep MM6's sounds everywhere.
 
+## A charge leaves the music whole
+
+A charging hum sounds as long as the button is held, on pulse 2. In the games the music loses that channel meanwhile; here
+(user, 2026-12-26) it keeps it. Every other effect takes its channels as before.
+
+- Music on another voice than the hum (MM6's hum in MM1-3, 9; the Rush adaptors' in MM4-5; Proto Man's MM9 charge): the
+  music is not muted for it (`audible`, `mm6_music9_channels`).
+- Music and hum on one driver (MM4, MM5 and MM6 stages): the driver goes on with the held channel's notes but does not write
+  them out. `fill_frame` runs the music's tick once more from the same driver RAM without the effect, and plays what it writes
+  to that channel on a third voice (record `mm6.musicfill`). Nothing of the game changes: `--hash-out` is the same.
+- `hum_on` tells a hum by where the driver reads its effect ($D0/$D1): MM6 $29, MM5 $22, MM4 $22 and, while one charges, $27.
+- Fixed with it: `$CF` was read backwards (bit 0 is pulse 1), so an MM6 effect in an MM1-3 or 9 stage muted the wrong
+  channel of the music: the hum and MM6's shots the bass, an explosion both pulses.
+
 ## Enemies and bosses (`SFX`)
 
 - MM2: Heat Man 38, Air Man 3F, Flash Man 21, Metal Man 23; Fly Boy 39, Sniper Armor lands 21 / shots 25, Sniper Joe,
@@ -67,6 +81,7 @@ Pharaoh thrown full 3E, Napalm bursts 2B, Beat comes 3E.
 ## QA
 
 - `MM6_MUSIC_DEBUG=1`: every effect with its frame ("(fx)" = on the effects-only instance); `=4` adds MM6's requests.
+- `MM6_MUSIC_DEBUG=2`: pulse 2 of the third voice each frame (`[fill]`: period, volume), to hold against `[apu]` of a run without the charge.
 - `MM6_NES_SOUNDS_OFF=1`: the stage table off. `MM6_FX_TEST=G` plays every effect of game G, `=G:ID` one.
 - The stage sounds replace work MM6's sound code did, so a busy frame that lagged may not lag now: 40+ of the 254
   `x-*` routes drift from older pictures. With MM6's requests kept running beside the new sounds, 115 of the 116 rechecked
