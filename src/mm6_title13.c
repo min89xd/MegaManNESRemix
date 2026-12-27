@@ -8,12 +8,12 @@
  *   $21D9 with its attribute $23DE; shown at once, silent, waiting forever. Left out: the 4 strings at $8EE4 (PRESS
  *   START and the copyright / licence lines). The remix: the NES REMIX strip on rows 14-15 from column 8 in BG
  *   tiles $DA-$F5 on palette 1 (0F 15 20 06: MM6's VI roles), attributes $23DA-$23DD $50; the menu at column 11
- *   (rows 17 / 19 / 21) in MM1's font ($80 + letter), MM1's game-over arrow (sprite $DA, attribute 1, X $48).
+ *   (rows 17 / 19 / 21 / 23) in MM1's font ($80 + letter), MM1's game-over arrow (sprite $DA, attribute 1, X $48).
  * MM3 (bank $18 $9009, second phase): music $00, CHR banks $9BF7 (7C 76 38 39 36 25), layout 0 of bank $13 (64
  *   metatiles), palette $9C03 faded in (fade_palette_in: $30 / $20 / $10 / 0 off, 4 frames a step), the cursor
  *   $9C69 (tile $ED, attribute 1, X $28), waiting forever. The remix: the "III" (rows 11-14, columns 13-18)
  *   cleared, the strip on rows 12-13 from column 8 in BG tiles $40-$5B on palette 2 (0F 16 20 06), attributes
- *   $23DA / $23DD top halves palette 2; the menu over GAME START / PASS WORD at column 7 (rows 19 / 21 / 23) in
+ *   $23DA / $23DD top halves palette 2; the menu over GAME START / PASS WORD at column 7 (rows 19 / 21 / 23 / 25) in
  *   MM3's font ($0A + letter).
  * mm6_save.c owns the menu (rows, cursor, choice); these draw it. Cursor sound: MM1 $1F, MM3 $1B (their stage
  * selects'); the choice is silent, as both titles are.
@@ -35,6 +35,7 @@
 #define W(a, v) cyc_mod_poke((uint16_t)(a), (uint8_t)(v))
 
 void mm6_save_title_menu(int *rows, int *row);           /* mm6_save.c: 0 rows = no menu yet */
+const char *mm6_save_title_label(int i);                 /* its rows' words, "" past the last */
 
 enum { M_FB = 0xFB, M_FC = 0xFC, M_FA = 0xFA, M_F7 = 0xF7, M_F9 = 0xF9, M_F8 = 0xF8, M_F4 = 0xF4, M_FD = 0xFD,
        M_SY = 0x069C, M_SX = 0x069D };
@@ -173,8 +174,7 @@ static void menu(void)
     const unsigned top = S.game == 1 ? 17 : 19, col = S.game == 1 ? 11 : 7, w = S.game == 1 ? 11 : 10;
     if (rows && S.rows != rows) {
         S.rows = (uint8_t)rows;
-        static const char *const k3[3] = {"CONTINUE", "NEW GAME", "OPTIONS"}, *const k2[3] = {"NEW GAME", "OPTIONS", ""};
-        for (unsigned i = 0; i < 3; ++i) text(top + 2 * i, col, w, rows == 3 ? k3[i] : k2[i]);
+        for (unsigned i = 0; i < 4; ++i) text(top + 2 * i, col, w, mm6_save_title_label((int)i));
     }
     S.row = (uint8_t)row;
     if (S.game == 1) { S.cur[0] = (uint8_t)(0x88 + 0x10 * row); S.cur[1] = 0xDA; S.cur[2] = 0x01; S.cur[3] = 0x48; }

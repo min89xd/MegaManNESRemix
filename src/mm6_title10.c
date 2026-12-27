@@ -15,6 +15,7 @@
 #include <string.h>
 
 void mm6_save_title_menu(int *rows, int *row);           /* mm6_save.c: 0 rows = no menu yet */
+const char *mm6_save_title_label(int i);                 /* its rows' words, "" past the last */
 
 enum { T_WAIT, T_LOGO, T_FLASH, T_HOLD, T_FACES, T_READY, T_MENU, T_OUT };
 enum { STEP = 12, WIDE = 0x200, QUIET = 180, NO_SONG = 1000 };
@@ -58,15 +59,10 @@ int mm6_t10_step(Ttl10 *t)
 
 static void menu(const Ttl10 *t)
 {
-    static const char *const k3[3] = {"CONTINUE", "NEW GAME", "OPTIONS"}, *const k2[2] = {"NEW GAME", "OPTIONS"};
-    static const uint8_t k_tile[26] = {0x10, 0x1D, 0x19, 0x17, 0x0D, 0, 0x0F, 0x1F, 0x18, 0, 0x1A, 0x15, 0x11, 0x0C, 0x16, 0x1C, 0, 0x14, 0x12, 0x13, 0x1E, 0, 0x0E, 0, 0, 0};
     int rows = 0, row = 0;
     mm6_save_title_menu(&rows, &row);
     mm6_s9_palette(F10_MENU, 0);
-    for (int i = 0; i < rows; ++i) {
-        const char *s = rows == 3 ? k3[i] : k2[i];
-        for (int k = 0; s[k]; ++k) if (s[k] >= 'A' && s[k] <= 'Z') mm6_s9_tile(F10_MENU, 0, k_tile[s[k] - 'A'], MENU_X + k * 8, MENU_Y + i * 16, 1);
-    }
+    for (int i = 0; i < rows; ++i) mm6_t9_menu_text(F10_MENU, mm6_save_title_label(i), MENU_X, MENU_Y + i * 16);
     if (rows) mm6_s9_sprite(S10(SET_ARROW), 0, t->t, MENU_X - 12, MENU_Y + row * 16, 0, 0);
 }
 void mm6_t10_draw(const Ttl10 *t)

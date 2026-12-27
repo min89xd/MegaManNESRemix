@@ -7,6 +7,7 @@
 void mm6_options_register(void);
 /* 1 while the OPTIONS screen covers the title */
 int mm6_options_open(void);
+int mm6_options_glyph(char c, uint8_t g[8]);            /* a character of its font, one bit a pixel; 0: it has none */
 /* the title menu's OPTIONS was chosen: draw the screen over the title */
 void mm6_options_show(void);
 /* SELECT in the pause menu: over the menu. mm6_options_game_input: every frame, the pad as the host has it (taken from the game

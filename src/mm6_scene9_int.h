@@ -20,6 +20,8 @@ int mm6_s9_sprite_dots(unsigned set, int motion, int tick, void (*dot)(int x, in
 void mm6_s9_glyph(int code, int x, int y);                           /* MM9's message letters */
 void mm6_s9_tile(int file, int font, int tile, int x, int y, int row);   /* [T9] one 8x8 cell of a font, palette row `row` */
 void mm6_s9_nes_tile(const uint8_t *chr, int x, int y, const uint16_t *colors);   /* [T9] a 2bpp NES tile, colours 1-3 */
+uint16_t mm6_s9_tile_color(int file, int fnt, int tile, int row);        /* the colour a one-coloured tile is drawn in */
+void mm6_t9_menu_text(int file, const char *s, int x, int y);            /* A-Z in the menu font of MM9 (F9_MENU) or MM10 (F10_MENU): mm6_title9.c */
 void mm6_s9_black(int x0, int y0, int x1, int y1);
 void mm6_s9_clip(int y0, int y1);                                    /* [T9] mm6_s9_screen draws only these lines */                   /* [T9] black, clipped */
 void mm6_s9_dot(int x, int y);                                       /* white */

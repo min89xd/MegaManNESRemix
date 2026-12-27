@@ -17,6 +17,7 @@
 #include <string.h>
 
 void mm6_save_title_menu(int *rows, int *row);           /* mm6_save.c: 0 rows = no menu yet */
+const char *mm6_save_title_label(int i);                 /* its rows' words, "" past the last */
 
 enum { T_IN, T_SLIDE, T_WAIT, T_FLASH, T_HOLD, T_MENU, T_OUT };
 enum { SLIDE = 0xAA, BAND = 0x1000, MENU_N = 1366, SONG_TITLE = 0x18 };
@@ -55,6 +56,17 @@ int mm6_t9_step(Ttl9 *t)
     return 0;
 }
 
+/* MM9's and MM10's menu font has no J and no X: ours, in its shape (1 bit a pixel) */
+void mm6_t9_menu_text(int file, const char *s, int x, int y)
+{
+    static const uint8_t k_tile[26] = {0x10, 0x1D, 0x19, 0x17, 0x0D, 0, 0x0F, 0x1F, 0x18, 0, 0x1A, 0x15, 0x11, 0x0C, 0x16, 0x1C, 0, 0x14, 0x12, 0x13, 0x1E, 0, 0x0E, 0, 0, 0};
+    static const uint8_t k_j[16] = {0x00, 0x06, 0x06, 0x06, 0x06, 0xC6, 0xC6, 0x7C}, k_x[16] = {0x00, 0xC6, 0xEE, 0x7C, 0x38, 0x7C, 0xEE, 0xC6};
+    const uint16_t ink = mm6_s9_tile_color(file, 0, k_tile['O' - 'A'], 1), c[4] = {0, ink, ink, ink};
+    for (; *s; ++s, x += 8) {
+        if (*s == 'J' || *s == 'X') mm6_s9_nes_tile(*s == 'J' ? k_j : k_x, x, y, c);
+        else if (*s >= 'A' && *s <= 'Z') mm6_s9_tile(file, 0, k_tile[*s - 'A'], x, y, 1);
+    }
+}
 static int cursor_motion(void) { const char *e = getenv("MM6_T9_CURSOR"); return e ? atoi(e) : 14; }   /* QA: try another */
 void mm6_t9_draw(const Ttl9 *t)
 {
@@ -74,17 +86,8 @@ void mm6_t9_draw(const Ttl9 *t)
     if (t->st == T_MENU) {
         int rows = 0, row = 0;
         mm6_save_title_menu(&rows, &row);
-        static const char *const k3[3] = {"CONTINUE", "NEW GAME", "OPTIONS"}, *const k2[2] = {"NEW GAME", "OPTIONS"};
-        static const char k_abc[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        static const uint8_t k_tile[26] = {0x10, 0x1D, 0x19, 0x17, 0x0D, 0, 0x0F, 0x1F, 0x18, 0, 0x1A, 0x15, 0x11, 0x0C, 0x16, 0x1C, 0, 0x14, 0x12, 0x13, 0x1E, 0, 0x0E, 0, 0, 0};
         mm6_s9_palette(F9_MENU, 0);
-        for (int i = 0; i < rows; ++i) {
-            const char *s = rows == 3 ? k3[i] : k2[i];
-            for (int k = 0; s[k]; ++k) {
-                const char *p = strchr(k_abc, s[k]);
-                if (p && s[k]) mm6_s9_tile(F9_MENU, 0, k_tile[p - k_abc], MENU_X + k * 8, MENU_Y + i * 16, 1);
-            }
-        }
+        for (int i = 0; i < rows; ++i) mm6_t9_menu_text(F9_MENU, mm6_save_title_label(i), MENU_X, MENU_Y + i * 16);
         if (rows) mm6_s9_sprite(SET_MENU, cursor_motion(), t->t, MENU_X - 12, MENU_Y + row * 16, 0, 0);
     }
     mm6_s9_fade(t->bright);

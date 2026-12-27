@@ -90,6 +90,7 @@ static const uint8_t k_mm5_stage_track[8] = {0x00, 0x02, 0x01, 0x05, 0x03, 0x06,
 static const uint8_t k_mm1_stage_track[6] = {0x05, 0x0F, 0x08, 0x07, 0x09, 0x0A};
 #define GAMES 5                 /* drivers: 0 MM2, 1 MM3, 2 MM4, 3 MM5, 4 MM1 */
 #define MM1_DRV 4
+#define MM6_DRV GAMES            /* [JB] MM6's own driver run the same way: the jukebox only */
 
 /* One foreign driver: aliases for its banks, its RAM, its stop command, and
  * immediate bank operands inside its own code that must read as aliases. */
@@ -107,7 +108,7 @@ typedef struct {
 #define MM3_BANK(b) (MM6X_MM3_FIRST + (b))
 #define MM4_BANK(b) (MM6X_MM4_FIRST + (b))
 #define MM5_BANK(b) (MM6X_MM5_FIRST + (b))
-static const Driver k_drv[GAMES] = {
+static const Driver k_drv[GAMES + 1] = {
     {0x72, MM6X_MM2_FIRST + 2u * 0x0Cu, 0, 0, 0xE0, 0x16, 0x0500, 0x80, 0xFF, 0xFD, {0, 0}, {0, 0}, {0, 0}, 0},
     {0x74, MM3_BANK(0x16), 0x76, MM3_BANK(0x18), 0xC0, 0x19, 0x0700, 0x80, 0xF0, 0xF1,
      {MM3_BANK(0x16) * 0x2000u + 0x52u, MM3_BANK(0x16) * 0x2000u + 0x5Fu}, {0x18, 0x17}, {0x76, 0x75}, 0},
@@ -117,8 +118,10 @@ static const Driver k_drv[GAMES] = {
      {MM5_BANK(0x18) * 0x2000u + 0x52u, MM5_BANK(0x18) * 0x2000u + 0x5Fu}, {0x1A, 0x19}, {0x7E, 0x7D}, 0},
     /* MM1: entries through s_tramp (below) */
     {0xE6, MM6X_MM1_FIRST + 8u, 0, 0, 0xE0, 0x16, 0x0500, 0x80, 0xFF, 0xFF, {0, 0}, {0, 0}, {0, 0}, 0},
+    /* [JB] MM6: its banks as they are (alias 0x34: C8C1's operands stay) */
+    {0x34, 0x34, 0, 0, 0xC0, 0x19, 0x0700, 0x80, 0xF0, 0xF6, {0, 0}, {0, 0}, {0, 0}, 0},
 };
-static const char *const k_drv_name[GAMES] = {"MM2", "MM3", "MM4", "MM5", "MM1"};
+static const char *const k_drv_name[GAMES + 1] = {"MM2", "MM3", "MM4", "MM5", "MM1", "MM6"};
 
 /* presentation state: one driver instance */
 typedef struct {
@@ -133,13 +136,17 @@ static Nes S;                   /* the stage's / scene's music, and its game's o
  * game's driver (an MM2 weapon in an MM5 stage). hum / hum_t: a charging hum in another game's stage (hum_frame). */
 static struct { Nes n; uint8_t tail, hum, song; uint16_t hum_t; } X;   /* song: MM6's last music request */
 static CycApuVoice *s_fxvoice;
+/* [JB] The jukebox (mm6_jukebox.c): a third instance with its own voice. While it is on, S and MM9's and MM10's songs stand
+ * still where the title left them (mm6_music9_hold), and MM6's driver is paused. fade: frames left of fade_n. */
+static struct { Nes n; uint8_t on; uint16_t fade, fade_n; } J;
+static CycApuVoice *s_jvoice;
 /* MM1's entry trampoline: JMP $9000 / JMP $9003 over its bank's $8000-$8005 (compare =
  * the MM1 PRG's own bytes, read at enable; host policy like the aliases) */
 static const uint8_t k_tramp[6] = {0x4C, 0x00, 0x90, 0x4C, 0x03, 0x90};
 static uint8_t s_tramp_cmp[6];
 #define TRAMP_OFF (MM6X_MM1_FIRST + 8u) * 0x2000u
 static CycApuVoice *s_voice;
-static int s_on, s_ready[GAMES];
+static int s_on, s_ready[GAMES + 1];
 static CycApuWrite s_writes[MAX_WRITES];
 static size_t s_nw;
 static uint32_t s_base;
@@ -150,6 +157,8 @@ static void reset_state(void)
     S.track = 0xFF;
     memset(&X, 0, sizeof X);
     X.n.track = 0xFF;
+    memset(&J, 0, sizeof J);
+    J.n.track = 0xFF;
 }
 static uint8_t sample_read(void *ctx, uint16_t addr) { (void)ctx; (void)addr; return 0; }
 static int ensure_voice(CycApuVoice **v)
@@ -159,11 +168,12 @@ static int ensure_voice(CycApuVoice **v)
 }
 
 /* ---- requests (3E:C8B2, A = id) -------------------------------------------- */
-static void queue(uint8_t cmd)
+static void queue_on(Nes *n, uint8_t cmd)
 {
-    if (cmd == k_drv[S.game].stop) S.nq = 0;          /* (what waits is stopped by it: a track after it always fits) */
-    if (S.nq < sizeof S.queue) S.queue[S.nq++] = cmd;
+    if (cmd == k_drv[n->game].stop) n->nq = 0;        /* (what waits is stopped by it: a track after it always fits) */
+    if (n->nq < sizeof n->queue) n->queue[n->nq++] = cmd;
 }
+static void queue(uint8_t cmd) { queue_on(&S, cmd); }
 /* [S3] k: the crossover stage. Stage music: MM3's frame_loop_stage_music_table (fixed $CD0C, read from the
  * ROM) by MM3 stage number (the Doc stages reuse their Robot Master's, Wily 1-6 $09-$0B); Break Man's arena
  * $0C (wily_gate_init 18:2402, its fight); Robot Master and Doc Robot fights $0C (checked by ear-profile against MM3 gameplay), the castle's bosses $0D. */
@@ -885,6 +895,7 @@ static uint8_t audible(void)
     if (cf & 0x01) m &= (uint8_t)~0x08;
     return m;
 }
+enum { STAGE_MUSIC, EFFECTS, JUKEBOX };             /* whose frame */
 static void nes_music_frame(Nes *n, CycApuVoice **voice, int fx);
 /* QA: MM6_FX_TEST=G plays game G's effects one after the other, 100 frames each, and mutes the rest; =G:ID (hex) one */
 static void fx_test(void)
@@ -904,24 +915,27 @@ void mm6_music_frame(void)
     if (!s_on || cyc_mod_isolated()) return;
     fx_test();
     hum_frame();
-    nes_music_frame(&X.n, &s_fxvoice, 1);             /* [FX] first: the music leaves it its channels */
-    nes_music_frame(&S, &s_voice, 0);
+    nes_music_frame(&X.n, &s_fxvoice, EFFECTS);       /* [FX] first: the music leaves it its channels */
+    if (J.on) {                                       /* [JB] nothing silences it */
+        if (J.fade && !--J.fade) mm6_music_juke_stop();
+        nes_music_frame(&J.n, &s_jvoice, JUKEBOX);
+        mm6_music9_frame(0x1F);
+        mm6_music10_frame(0x1F);
+        return;
+    }
+    nes_music_frame(&S, &s_voice, STAGE_MUSIC);
     mm6_music9_frame(audible());                      /* [MM9] */
     mm6_music10_frame(0x1F);                          /* [MM10] (its effects and MM6's leave its music alone: MM10 mutes nothing) */
 }
-static void nes_music_frame(Nes *n, CycApuVoice **voice, int fx)
+/* one frame of the driver: its queue, or a tick; what it writes to the APU is in s_writes */
+static void nes_tick(Nes *n)
 {
-    if (!s_on || !s_ready[n->game] || cyc_mod_isolated()) return;
-    int active = n->track != 0xFF || n->nq || nes_sfx_busy(n);
-    if (fx) { if (active) X.tail = 8; else if (X.tail) { --X.tail; active = 1; } }   /* (its last note's end) */
-    if (!active) return;
-    if (!ensure_voice(voice)) return;
     const int fresh = n->track == 0xFF && n->nq && nes_blank_shadow(n);
     s_nw = 0;
     if (fresh) on_apu(0x4015, 0x0F, 0);               /* (the game's boot turns the channels on) */
     const Driver *d = &k_drv[n->game];
     mm6_crossover_lend_overrides(1);
-    int ok = cyc_mod_set_prg_read_override(OP_LO, 0x34, d->alias) && cyc_mod_set_prg_read_override(OP_HI, 0x35, (uint8_t)(d->alias + 1));
+    int ok = n->game == MM6_DRV || (cyc_mod_set_prg_read_override(OP_LO, 0x34, d->alias) && cyc_mod_set_prg_read_override(OP_HI, 0x35, (uint8_t)(d->alias + 1)));
     for (int i = 0; i < 2 && ok; ++i) if (d->op_off[i]) ok = cyc_mod_set_prg_read_override(d->op_off[i], d->op_val[i], d->op_alias[i]);
     unsigned done = 0;
     if (n->game == MM1_DRV)
@@ -933,8 +947,7 @@ static void nes_music_frame(Nes *n, CycApuVoice **voice, int fx)
         else ok = call_driver(n, d, 0, 0);
         cyc_mod_isolate_end();
     } else ok = 0;
-    cyc_mod_remove_prg_read_override(OP_LO);
-    cyc_mod_remove_prg_read_override(OP_HI);
+    if (n->game != MM6_DRV) { cyc_mod_remove_prg_read_override(OP_LO); cyc_mod_remove_prg_read_override(OP_HI); }
     for (int i = 0; i < 2; ++i) if (d->op_off[i]) cyc_mod_remove_prg_read_override(d->op_off[i]);
     if (n->game == MM1_DRV) for (unsigned i = 0; i < 6; ++i) cyc_mod_remove_prg_read_override(TRAMP_OFF + i);
     mm6_crossover_lend_overrides(0);
@@ -942,6 +955,15 @@ static void nes_music_frame(Nes *n, CycApuVoice **voice, int fx)
     n->nq = (uint8_t)(n->nq - done);
     memmove(n->queue, n->queue + done, n->nq);
     if (!ok) { static int warned; if (!warned++) fprintf(stderr, "[music] %s driver call failed (%u overrides)\n", k_drv_name[n->game], cyc_mod_rom_read_override_count()); }
+}
+static void nes_music_frame(Nes *n, CycApuVoice **voice, int fx)
+{
+    if (!s_on || !s_ready[n->game] || cyc_mod_isolated()) return;
+    int active = n->track != 0xFF || n->nq || nes_sfx_busy(n);
+    if (fx == EFFECTS) { if (active) X.tail = 8; else if (X.tail) { --X.tail; active = 1; } }   /* (its last note's end) */
+    if (!active) return;
+    if (!ensure_voice(voice)) return;
+    nes_tick(n);
     cyc_apu_voice_run(*voice, s_writes, s_nw, FRAME_CYCLES, n->paused ? 0 : fx ? 0x1F : audible());
     const char *dbg = getenv("MM6_MUSIC_DEBUG");
     if (dbg && dbg[0] == '2' && !fx) {                       /* QA: the voice's periods / volumes after this frame */
@@ -951,21 +973,21 @@ static void nes_music_frame(Nes *n, CycApuVoice **voice, int fx)
                 reg[6] | (reg[7] & 7) << 8, reg[0xA] | (reg[0xB] & 7) << 8, reg[0] & 15, reg[4] & 15);
     }
 }
-static void mix(CycApuVoice *voice, int16_t *samples, size_t count)
+static void mix(CycApuVoice *voice, int16_t *samples, size_t count, int gain)   /* gain: of 256 */
 {
     if (!voice || !s_on) return;
     int16_t tmp[1024];
     while (count) {
         size_t n = count < 1024 ? count : 1024, got = cyc_apu_voice_read(voice, tmp, n);
         for (size_t i = 0; i < got; ++i) {
-            int v = samples[i] + tmp[i];
+            int v = samples[i] + (gain == 256 ? tmp[i] : tmp[i] * gain / 256);
             samples[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
         }
         if (got < n) break;
         samples += n; count -= n;
     }
 }
-void mm6_music_mix(int16_t *samples, size_t count) { if (getenv("MM6_FX_TEST")) memset(samples, 0, count * sizeof *samples); if (!getenv("MM6_FX_TEST") || S.track == 0xFF) mix(s_voice, samples, count); mix(s_fxvoice, samples, count); if (s_on && !getenv("MM6_FX_TEST")) { mm6_music9_mix(samples, count); mm6_music10_mix(samples, count); } }
+void mm6_music_mix(int16_t *samples, size_t count) { if (getenv("MM6_FX_TEST")) memset(samples, 0, count * sizeof *samples); if (!getenv("MM6_FX_TEST") || S.track == 0xFF) mix(s_voice, samples, count, 256); mix(s_fxvoice, samples, count, 256); if (s_on && !getenv("MM6_FX_TEST")) { if (J.on) mix(s_jvoice, samples, count, J.fade ? 256 * J.fade / J.fade_n : 256); mm6_music9_mix(samples, count); mm6_music10_mix(samples, count); } }
 
 /* ---- presentation savestate --------------------------------------------------- */
 static int ss_get(uint8_t *out, int cap)
@@ -1022,6 +1044,175 @@ static int fx_set(const uint8_t *in, int len)
     return 1;
 }
 
+/* ---- [JB] the jukebox (mm6_jukebox.c) ------------------------------------------- */
+static int juke_drv(int game) { return game == 6 ? MM6_DRV : drv_of(game); }
+int mm6_music_juke_ready(int game)
+{
+    const int d = juke_drv(game);
+    return s_on && (game == 9 ? mm6_music9_ready() : game == 10 ? mm6_music10_ready() : d >= 0 && s_ready[d]);
+}
+void mm6_music_juke_open(void)
+{
+    if (J.on || cyc_mod_isolated()) return;
+    memset(&J, 0, sizeof J);
+    J.on = 1; J.n.track = 0xFF;
+    if (s_jvoice) { cyc_apu_voice_free(s_jvoice); s_jvoice = NULL; }   /* (nothing of the last visit's is left in it) */
+    mm6_music9_hold(1);
+    mm6_music10_hold(1);
+    mm6_push(0xF3);
+}
+void mm6_music_juke_close(void)
+{
+    if (!J.on || cyc_mod_isolated()) return;
+    memset(&J, 0, sizeof J);
+    J.n.track = 0xFF;
+    mm6_music9_hold(0);
+    mm6_music10_hold(0);
+    mm6_push(0xF4);
+}
+void mm6_music_juke_stop(void)
+{
+    if (!J.on) return;
+    J.fade = J.fade_n = 0;
+    J.n.paused = 0;
+    if (J.n.track != 0xFF) queue_on(&J.n, k_drv[J.n.game].stop);
+    J.n.track = 0xFF;
+    mm6_music9_stop();
+    mm6_music10_stop();
+}
+void mm6_music_juke_play(int game, uint8_t id)
+{
+    if (!J.on || !mm6_music_juke_ready(game)) return;
+    mm6_music_juke_stop();
+    if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[music] frame %u jukebox: game %d song %02X\n", (unsigned)cyc_ring_frame, game, id);
+    if (game == 9 || game == 10) {
+        if (game == 9) mm6_music9_start(id); else mm6_music10_start(id);
+        return;                                       /* (the driver before still gets its stop command) */
+    }
+    memset(J.n.shadow, 0, sizeof J.n.shadow);         /* each song from a clean driver: its length is always the same */
+    J.n.nq = 0;
+    J.n.game = (uint8_t)juke_drv(game);
+    queue_on(&J.n, k_drv[J.n.game].stop);
+    queue_on(&J.n, id);
+    J.n.track = id;
+}
+void mm6_music_juke_pause(int on)
+{
+    if (!J.on) return;
+    J.n.paused = J.n.track != 0xFF && on;
+    mm6_music9_pause(on);
+    mm6_music10_pause(on);
+}
+void mm6_music_juke_fade(int frames)
+{
+    if (!J.on || frames <= 0) return;
+    if (J.n.track != 0xFF) J.fade = J.fade_n = (uint16_t)frames;
+    mm6_music9_fade_frames(frames);
+    mm6_music10_fade_frames(frames);
+}
+static int juke_get(uint8_t *out, int cap)
+{
+    if (!J.on) return 0;
+    size_t vs = s_jvoice ? cyc_apu_voice_state_size() : 0, n = sizeof J + 1 + vs;
+    if (cap < (int)n) return -1;
+    memcpy(out, &J, sizeof J);
+    out[sizeof J] = s_jvoice ? 1 : 0;
+    if (s_jvoice && !cyc_apu_voice_state_get(s_jvoice, out + sizeof J + 1, vs)) return -1;
+    return (int)n;
+}
+static int juke_valid(const uint8_t *in, int len)
+{
+    if (!len) return 1;
+    if (!in || len < (int)sizeof J + 1) return 0;
+    return len == (int)(sizeof J + 1 + (in[sizeof J] ? cyc_apu_voice_state_size() : 0));
+}
+static int juke_set(const uint8_t *in, int len)
+{
+    if (!juke_valid(in, len)) return 0;
+    memset(&J, 0, sizeof J);
+    J.n.track = 0xFF;
+    if (!len) return 1;
+    memcpy(&J, in, sizeof J);
+    if (J.n.game > MM6_DRV || J.n.nq > sizeof J.n.queue || J.fade > J.fade_n) { memset(&J, 0, sizeof J); J.n.track = 0xFF; return 0; }
+    if (in[sizeof J] && ensure_voice(&s_jvoice)) return cyc_apu_voice_state_set(s_jvoice, in + sizeof J + 1, (size_t)len - sizeof J - 1);
+    if (s_jvoice) { cyc_apu_voice_free(s_jvoice); s_jvoice = NULL; }
+    return 1;
+}
+/* QA (MM6_JUKE_SCAN, mm6_jukebox.c): a song's length in frames, up to its loop and of its loop (0: it ends). A channel has
+ * looped when its place in the song (stream pointer, note length left, loop counters) is one it has been at before; the song,
+ * when all have. Where the channels' loops differ (they come together again only after minutes), the longest one's is the
+ * song's. Then the notes of the next loop are compared with those of this one: *same is how many of a hundred are (-1: not
+ * compared). 0 = no loop and no end within max frames. */
+typedef struct { uint64_t h; uint32_t at; } Seen;
+enum { SEEN_BITS = 16, SEEN = 1 << SEEN_BITS };
+static int seen_at(Seen *seen, uint64_t h, uint32_t t)  /* where h was before, -1: it is new */
+{
+    h |= 1;
+    for (unsigned i = (unsigned)(h >> (64 - SEEN_BITS));; i = (i + 1) & (SEEN - 1)) {
+        if (!seen[i].h) { seen[i].h = h; seen[i].at = t; return -1; }
+        if (seen[i].h == h) return (int)seen[i].at;
+    }
+}
+int mm6_music_juke_scan(int game, uint8_t id, unsigned max, unsigned *intro, unsigned *loop, int *same)
+{
+    *same = -1;
+    if (game == 9) return mm6_music9_scan(id, max, intro, loop);
+    if (game == 10) return mm6_music10_scan(id, max, intro, loop);
+    enum { ALL = 4, HEARD = 40000 };
+    static Seen seen[5][SEEN];
+    static uint16_t note[HEARD][3];
+    const int d = juke_drv(game), old = game <= 2;
+    Nes n;
+    if (d < 0 || !s_ready[d]) return 0;
+    memset(seen, 0, sizeof seen);
+    memset(&n, 0, sizeof n);
+    n.game = (uint8_t)d; n.track = id;
+    queue_on(&n, k_drv[d].stop);
+    queue_on(&n, id);
+    uint64_t last[5] = {0};
+    unsigned changed = 0, at[5] = {0}, len[5] = {0}, end = max < HEARD ? max : HEARD;
+    uint8_t reg[0x18] = {0};
+    int found = 0;
+    for (unsigned t = 0; t < end; ++t) {
+        nes_tick(&n);
+        for (size_t i = 0; i < s_nw; ++i) reg[s_writes[i].addr - 0x4000] = s_writes[i].value;
+        for (int c = 0; c < 3; ++c) note[t][c] = (uint16_t)(reg[4 * c + 2] | (reg[4 * c + 3] & 7) << 8);
+        if (n.nq || found) continue;
+        const uint8_t *ram = n.shadow + k_drv[d].zp_n;    /* $0500 / $0700 */
+        const uint64_t mul = 1099511628211u, first = 14695981039346656037u;
+        uint64_t h[5] = {first, first, first, first, first};
+        for (int c = 0; c < 4; ++c) {
+            if (old) for (int i = 0; i < 6; ++i) h[c] = (h[c] ^ ram[c * 0x1F + i]) * mul;
+            else for (int i = 0x50 + c; i < 0x7C; i += 4) if (i < 0x58 || (i >= 0x60 && i < 0x64) || i >= 0x6C) h[c] = (h[c] ^ ram[i]) * mul;
+            h[ALL] = (h[ALL] ^ h[c]) * mul, h[ALL] ^= h[ALL] >> 29;
+        }
+        for (int c = 0; c < 5; ++c) {
+            if (h[c] == last[c] || len[c]) continue;
+            last[c] = h[c];
+            if (c == ALL) changed = t;
+            const int was = seen_at(seen[c], h[c], t);
+            if (was >= 0) { at[c] = (unsigned)was; len[c] = t - (unsigned)was; }
+        }
+        if (len[ALL] || t - changed > 900) {
+            found = 1;
+            if (t + len[ALL] < end) end = t + len[ALL];
+        }
+    }
+    *intro = changed; *loop = 0;
+    if (found && !len[ALL]) return 1;                     /* (all four are over) */
+    unsigned longest = 0, first = 0;
+    for (int c = 0; c < 4; ++c) { if (len[c] > longest) longest = len[c]; if (at[c] > first) first = at[c]; }
+    *intro = len[ALL] ? at[ALL] : first; *loop = len[ALL];
+    if (longest && (!len[ALL] || len[ALL] > longest + longest / 2)) { *intro = first; *loop = longest; }
+    if (getenv("MM6_MUSIC_DEBUG")) fprintf(stderr, "[juke-scan]   channels %u+%u %u+%u %u+%u %u+%u all %u+%u\n", at[0], len[0], at[1], len[1], at[2], len[2], at[3], len[3], at[ALL], len[ALL]);
+    unsigned ok = 0, of = 0;
+    for (unsigned t = *intro + 2; *loop && t + *loop + 1 < end; ++t)
+        for (int c = 0; c < 3; ++c, ++of)                 /* (a frame early or late: the tempo's fraction; a step: vibrato) */
+            for (int k = -1; k <= 1; ++k) if (abs(note[t][c] - note[t + *loop + (unsigned)k][c]) <= 4) { ++ok; break; }
+    if (of) *same = (int)(100 * ok / of);
+    return *loop != 0;
+}
+
 void mm6_music_enable(int mm2, int mm3)
 {
     /* MM4 / MM5: when any of that game's stages (16-23 / 24-31) is installed
@@ -1041,9 +1232,12 @@ void mm6_music_enable(int mm2, int mm3)
         s_ready[g] = want && cyc_mod_set_prg_alias(d->alias, d->phys) && cyc_mod_set_prg_alias((uint8_t)(d->alias + 1), d->phys + 1) &&
                      (!d->extra_alias || cyc_mod_set_prg_alias(d->extra_alias, d->extra_phys));
     }
+    s_ready[MM6_DRV] = 1;
     s_on = mm6_music9_ready() || mm6_music10_ready();
     for (int g = 0; g < GAMES; ++g) s_on |= s_ready[g];
     reset_state();
+    mm6_music9_hold(0);
+    mm6_music10_hold(0);
     mm6_music9_stop();
     mm6_music10_stop();
     nes_mod_set_function_hook_enabled("mm6.music.request", s_on);
@@ -1056,6 +1250,8 @@ void mm6_music_register(void)
     nes_mod_register_savestate_validator("mm6.music", ss_valid);
     nes_mod_register_presentation_savestate_hook("mm6.musicfx", fx_get, fx_set);
     nes_mod_register_savestate_validator("mm6.musicfx", fx_valid);
+    nes_mod_register_presentation_savestate_hook("mm6.musicjuke", juke_get, juke_set);
+    nes_mod_register_savestate_validator("mm6.musicjuke", juke_valid);
     mm6_music9_register();
     mm6_music10_register();
 }
