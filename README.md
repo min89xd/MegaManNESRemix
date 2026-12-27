@@ -137,8 +137,8 @@ Download the version for your computer or phone from the [releases page](https:/
   libraries, which most systems have.
 - **Mac:** open the disk image and drag the game to Applications. The app is not signed with an Apple developer account, so macOS stops it
   the first time: allow it in System Settings, under Privacy & Security.
-- **Android:** open the `.apk` on your device and allow the installation. Copy your games there too, with Mega Man 9 and 10 unpacked.
-  [Step by step](docs/ANDROID.md#playing).
+- **Android:** get [the Android version](https://github.com/visions85/MegaManNESRemix/releases/tag/v0.97.2-android), open the `.apk` on your device
+  and allow the installation. Copy your games there too, with Mega Man 9 and 10 unpacked. [Step by step](docs/ANDROID.md#playing).
 
 **Show it your games.** The window that opens lists all eight. Click **Browse** beside each one: pick the `.nes` file for Mega Man 1 to 6,
 and the folder with your unpacked files for Mega Man 9 and 10. The game checks each pick and remembers it. On Linux and Windows you can also
