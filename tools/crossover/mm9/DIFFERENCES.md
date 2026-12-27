@@ -36,6 +36,7 @@ more.
 | The shop also sells the Power Shield, Step Booster (both MM8), Tank Charger, Blue Hair, Proto Man and Bass, and scrolls right (user, 2026-12-22; `../PAUSE_MENU.md`); to Bass, a double jump (user, 2026-12-26) | choice |
 | In widescreen, enemies come in at the edge of the wide picture; bosses, mid-bosses, lifts and other stage machinery wait for the 4:3 edge as before (`mm6_en9x_side` in `src/mm6_gimmicks9x.h`). MM9's picture is 4:3; in 4:3 nothing changes | choice |
 | In widescreen the picture leans towards the side where the Wily 2 shark is cut at the 4:3 edge: left for its tail and body, right for its head (`mm6_en9x_boss_side` in `src/mm6_enemies9x.c`). Drawing only | choice |
+| In widescreen a boss is fought in the middle of the picture, with the way in at the left dimmed and the right side black (dimmed, where the stage goes on there) (`arena`, `centered`, `shade` in `src/mm6_world.c`); the Wily 2 shark keeps its own view, above. Drawing only | choice |
 | In widescreen each doorway shows one boss door: the first until it opens, then the second, which shuts behind Mega Man (`doors` in `src/mm6_world.c`). The stage data has both shut; a 4:3 picture only ever shows one. Drawing only | choice |
 | In widescreen Endless Attack's screen count stands at the wide picture's right edge, as the energy meters stand at its edges (`mm6_end9_paint` in `src/mm6_end9.c`); in 4:3 it is where it was | choice |
 
