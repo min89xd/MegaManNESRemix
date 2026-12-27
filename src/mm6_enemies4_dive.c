@@ -605,6 +605,8 @@ static void whale_die(Obj *o)
         if (mine || block) { W(O_TYPE + s, 0); W(O_INDEX + s, 0xFF); }
     }
     o->fate = 3;
+    const int x = px(o->x) & 255;                         /* not on the spikes in the middle, x 104-191 */
+    en_screw((px(o->x) & ~255) + (x >= 148 && x < 208 ? 208 : x > 88 && x < 148 ? 88 : x), px(o->y));
 }
 /* MM4 slots $14-$16 (the $80 parts, subs $7F / $81 / $83) take the boss's y */
 static void whale_parts(const Obj *o)

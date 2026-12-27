@@ -360,7 +360,7 @@ static void big_snakey(Obj *o)
         static const uint8_t k_ey[8] = {0x10, 0x10, 0x10, 0x30, 0x30, 0x30, 0x50, 0x70};
         o->hidden = 1; o->cls = 0; W(O_INBOX + o->slot, 0);
         int i = o->aux, page = px(o->x) >> 8;
-        if (i >= 8) { o->fate = 2; return; }
+        if (i >= 8) { o->fate = 2; en_screw(page * 256 + 42, 96); return; }   /* (the ledge at the ladder: things fall through his body) */
         /* clear the 32x32 block (as the Proto Man walls: needs these cells as a switch group) */
         for (int c = 0; c < 4; ++c) {
             int cx = page * 256 + (k_blk[i] & 7) * 32 + (c & 1) * 16, cy = (k_blk[i] >> 3) * 32 + (c >> 1) * 16;

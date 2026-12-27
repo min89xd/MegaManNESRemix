@@ -883,7 +883,7 @@ static void ai_fort10(Obj *o)
             if ((m[FS_DEAD] & 6) == 6) { o->aux = 2; o->timer = 60; }
         } else if (o->aux == 2) {
             if (!--o->timer) { o->aux = 3; o->timer = 120; child(o, x0 + 7, f - 60, 0, FP_FLAG); }
-        } else if (!--o->timer) { o->phase = FM_DONE; m[FS_ON] = 2; }
+        } else if (!--o->timer) { o->phase = FM_DONE; m[FS_ON] = 2; en_screw(x0 + 84, 160); }   /* beside it */
         break;
     default: en_hold(o, 27); break;
     }

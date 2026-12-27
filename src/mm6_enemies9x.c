@@ -1824,7 +1824,7 @@ static void ai_bard(Obj *o)
             o->vx = o->right ? vx[i] : -vx[i]; o->vy = vy[i]; o->phase = BA_BITFLY + i;
         }
         int i = o->phase & 3;
-        if (i < 2) { box(o, 1, 3, 8, 8); if (en_take_hits(o)) { o->fate = 5; return; } }
+        if (i < 2) { box(o, 1, 3, 8, 8); if (en_take_hits(o)) { o->fate = 5; en_screw(px(o->x), px(o->y)); return; } }
         else { W(O_INBOX + o->slot, 0); o->cls = 0; }
         en_hold(o, i < 2 ? 6 + i : 8);
         en_move_free(o); en_gravity4(o);

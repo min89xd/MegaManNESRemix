@@ -28,7 +28,7 @@ more.
 | More than 8 sprites on a line flicker (the NO FLICKER option stops it) | limit |
 | At most 14 objects at once (enemies, shots and moving parts together); what does not fit is not made | limit |
 | One hit box per enemy, where MM9 uses several | choice |
-| Item drops follow MM6's roll, with small screws added at MM9's rate. MM9's own table (DOL `$80264FC0`, out of 256 kills) is: small life 24, large life 16, small weapon energy 24, large 16, small screw 24, 1-up 1, nothing 151 | choice |
+| Item drops follow MM6's roll, with small screws added at MM9's rate. The same in every game's stages, mid-bosses and enemies that fall apart too (user, 2026-12-26; `en_screw`). MM9's own table (DOL `$80264FC0`, out of 256 kills) is: small life 24, large life 16, small weapon energy 24, large 16, small screw 24, 1-up 1, nothing 151 | choice |
 | Enemies can also drop W, E and M tanks (1 in 384, 576 and 1536 kills); MM9's drop none | choice |
 | Explosions are MM6's | choice |
 | MM9's weapons do the same damage to every ordinary enemy (their own power, 1 to 4); whether some enemies take more or less in MM9 was not looked into | choice |
