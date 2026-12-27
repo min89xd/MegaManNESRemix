@@ -8,6 +8,7 @@ void mm6_jukebox_show(void);                            /* over the title; the t
 int mm6_jukebox_is_open(void);
 void mm6_jukebox_title_frame(uint8_t pressed);          /* 3E:CEB9 while it is open: the new presses */
 void mm6_jukebox_frame_end(void);                       /* host frame_end, before mm6_music_frame */
+int mm6_jukebox_wide_paint(uint32_t *out, int width, int origin);   /* [WIDE] over a widescreen picture; out NULL: is it on the screen? */
 /* the settings file (mm6_save.c): the queue, shuffle and repeat */
 void mm6_jukebox_settings_begin(void);
 void mm6_jukebox_settings_line(const char *line);

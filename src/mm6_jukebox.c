@@ -24,6 +24,7 @@
 #include "cyc_core.h"
 #include "cyc_input.h"
 #include "cyc_mod.h"
+#include "cyc_render.h"
 #include "cyc_ring.h"
 #include "logical_input.h"
 #include "mod_savestate.h"
@@ -231,7 +232,7 @@ static const uint8_t k_icon[8][8] = {
     {0x62, 0x66, 0x6E, 0x7E, 0x6E, 0x66, 0x62, 0x00}, {0x46, 0x66, 0x76, 0x7E, 0x76, 0x66, 0x46, 0x00},
     {0x00, 0x00, 0x10, 0x38, 0x7C, 0x00, 0x00, 0x00}, {0x00, 0x00, 0x7C, 0x38, 0x10, 0x00, 0x00, 0x00},
 };
-enum { N_CHARS = sizeof CHARS - 1, BAR_TILE = 1 + 3 * N_CHARS, BAR_CELLS = 18 };
+enum { N_CHARS = sizeof CHARS - 1, BAR_TILE = 1 + 3 * N_CHARS };
 _Static_assert(BAR_TILE + 9 <= 256, "the tiles fit one pattern table");
 static uint8_t tile(char c, int color)
 {
@@ -257,17 +258,25 @@ static void load_tiles(void)
         poke_tile(BAR_TILE + k, lo, hi);
     }
 }
-static void put(uint8_t *nt, int row, int col, int color, const char *s)
+/* What is drawn on: 30 rows of w tiles. The console's 32 columns go into the nametable. [WIDE] A widescreen picture has a sheet of
+ * its own (mm6_jukebox_wide_paint): `lists` columns of the page's songs side by side, then `sides` panes beside them. */
+enum { ROWS = 30, WIDE_COLS = 108, SIDE_W = 23, PLAYER_ROW = LIST_ROW + LIST_ROWS + 1 };
+enum { P_QUEUE, P_NEXT };                               /* the panes: the queue, what plays next */
+typedef struct {
+    uint8_t *t;
+    int w, x;                                           /* columns; the first list's */
+    int lists, list_w, mark, name, arrow;               /* a list's width, and its parts' columns */
+    int both;                                           /* the lists of several games show game and time */
+    int sides, side_w;
+    uint8_t what[2];
+} Sheet;
+static void put(Sheet *c, int row, int col, int color, const char *s)
 {
-    for (; *s && col < 32; ++s, ++col) if (col >= 0) nt[row * 32 + col] = tile(*s, color);
+    for (; *s && col < c->w; ++s, ++col) if (col >= 0) c->t[row * c->w + col] = tile(*s, color);
 }
-static void put_right(uint8_t *nt, int row, int end, int color, const char *s) { put(nt, row, end - (int)strlen(s), color, s); }
-static void rows_palette(uint8_t *nt, int row, int pal)  /* that row and the other of its pair */
-{
-    uint8_t *a = &nt[0x3C0 + row / 4 * 8];
-    const int shift = row & 2 ? 4 : 0;
-    for (int i = 0; i < 8; ++i) a[i] = (uint8_t)((a[i] & ~(15 << shift)) | (pal * 5) << shift);
-}
+static void put_right(Sheet *c, int row, int end, int color, const char *s) { put(c, row, end - (int)strlen(s), color, s); }
+static void put_mid(Sheet *c, int row, int color, const char *s) { put(c, row, (c->w - (int)strlen(s)) / 2, color, s); }
+static int row_palette(int row) { return row / 2 == 1 ? 1 : row / 2 == PLAYER_ROW / 2 ? 2 : 0; }   /* (a pair of rows each: the attributes) */
 static void clock_text(char *out, size_t cap, unsigned frames) { const unsigned s = frames * 10 / 601; snprintf(out, cap, "%u:%02u", s / 60, s % 60); }
 static const char *help(void)
 {
@@ -279,88 +288,174 @@ static const char *help(void)
     default: return S.tab == T_QUEUE ? S.queued ? "A:PLAY START:MOVE SELECT:MENU" : "LEFT/RIGHT:PAGE B:EXIT" : "A:PLAY START:QUEUE SELECT:MENU";
     }
 }
-static void draw_list(uint8_t *nt)
+static void draw_list(Sheet *c)
 {
     uint8_t list[SONGS];
     char text[24];
-    const int n = page(S.tab, list), cur = S.cur[S.tab];
+    const int n = page(S.tab, list), cur = S.cur[S.tab], shown = LIST_ROWS * c->lists, step = c->list_w + 2;
+    const int last = c->x + (c->lists - 1) * step;
     snprintf(text, sizeof text, "%d SONG%s", n, n == 1 ? "" : "S");
-    put_right(nt, LIST_ROW - 2, 30, DIM, text);
+    put_right(c, LIST_ROW - 2, last + c->list_w + (c->lists == 1 && !c->sides), DIM, text);
     if (S.tab < T_GAMES) snprintf(text, sizeof text, "%s", S.tab == T_QUEUE ? "YOUR QUEUE" : "ALL GAMES");
     else snprintf(text, sizeof text, "MEGA MAN %d", k_game[S.tab - T_GAMES]);
-    put(nt, LIST_ROW - 2, 2, WHITE, text);
+    put(c, LIST_ROW - 2, c->x + 1, WHITE, text);
     if (!n) {
-        put(nt, LIST_ROW + 3, 6, DIM, "THE QUEUE IS EMPTY.");
-        put(nt, LIST_ROW + 5, 3, DIM, "FIND A SONG AND PRESS START.");
+        put(c, LIST_ROW + 3, c->x + 5, DIM, "THE QUEUE IS EMPTY.");
+        put(c, LIST_ROW + 5, c->x + (c->sides ? 0 : 2), DIM, "FIND A SONG AND PRESS START.");
         return;
     }
-    int top = cur - LIST_ROWS / 2;
-    if (top > n - LIST_ROWS) top = n - LIST_ROWS;
+    int top = cur - shown / 2;
+    if (top > n - shown) top = n - shown;
     if (top < 0) top = 0;
-    for (int i = 0; i < LIST_ROWS && top + i < n; ++i) {
-        const int song = list[top + i], row = LIST_ROW + i, here = top + i == cur;
+    for (int i = 0; i < shown && top + i < n; ++i) {
+        const int song = list[top + i], row = LIST_ROW + i % LIST_ROWS, here = top + i == cur, x = c->x + i / LIST_ROWS * step;
         const int color = !ready(song) ? DIM : here && S.focus != F_BUTTONS ? BRIGHT : WHITE;
-        if (here) put(nt, row, S.focus == F_CARRY ? 2 : 1, S.focus == F_BUTTONS ? DIM : BRIGHT, ">");
-        if (song == S.now) put(nt, row, 3, BRIGHT, S.paused ? PAUSE : NOTE);
-        else if (S.tab != T_QUEUE && in_queue(song)) put(nt, row, 3, DIM, DOT);
-        put(nt, row, 5, color, k_song[song].name);
-        if (S.tab < T_GAMES) snprintf(text, sizeof text, "MM%d", k_song[song].game);
-        else clock_text(text, sizeof text, k_song[song].intro + k_song[song].loop);
-        put_right(nt, row, 29, DIM, text);
+        if (song == S.now) put(c, row, x + c->mark, BRIGHT, S.paused ? PAUSE : NOTE);
+        else if (S.tab != T_QUEUE && in_queue(song)) put(c, row, x + c->mark, DIM, DOT);
+        if (here) put(c, row, x + (S.focus == F_CARRY), S.focus == F_BUTTONS ? DIM : BRIGHT, ">");
+        put(c, row, x + c->name, color, k_song[song].name);
+        clock_text(text, sizeof text, k_song[song].intro + k_song[song].loop);
+        if (S.tab >= T_GAMES || c->both) put_right(c, row, x + c->list_w, DIM, text);
+        snprintf(text, sizeof text, "MM%d", k_song[song].game);
+        if (S.tab < T_GAMES) put_right(c, row, x + c->list_w - 5 * c->both, DIM, text);
     }
-    if (top) put(nt, LIST_ROW, 30, DIM, UP);
-    if (top + LIST_ROWS < n) put(nt, LIST_ROW + LIST_ROWS - 1, 30, DIM, DOWN);
+    if (top) put(c, LIST_ROW, last + c->arrow, DIM, UP);
+    if (top + shown < n) put(c, LIST_ROW + LIST_ROWS - 1, last + c->arrow, DIM, DOWN);
 }
-static void draw_player(uint8_t *nt)
+static void draw_player(Sheet *c)
 {
-    enum { ROW = LIST_ROW + LIST_ROWS + 1 };
+    enum { ROW = PLAYER_ROW };
     static const char *const k_repeat[REPS] = {"REPEAT OFF", "REPEAT ALL", "REPEAT ONE"};
     char text[24];
     unsigned done = 0, total = 0;
-    if (S.now == NONE) put(nt, ROW, 2, WHITE, "NOTHING IS PLAYING");
+    const int edge = c->x + 1, cells = c->w - 2 * edge - 10, mid = (c->w - 32) / 2;
+    if (S.now == NONE) put(c, ROW, edge, WHITE, "NOTHING IS PLAYING");
     else {
         const Song *s = &k_song[S.now];
-        snprintf(text, sizeof text, strlen(s->name) > 16 ? "MM%d" : "MEGA MAN %d", s->game);
-        put(nt, ROW, 2, WHITE, s->name);
-        put_right(nt, ROW, 30, BRIGHT, text);
+        snprintf(text, sizeof text, strlen(s->name) > 16 && c->w == 32 ? "MM%d" : "MEGA MAN %d", s->game);
+        put(c, ROW, edge, WHITE, s->name);
+        put_right(c, ROW, c->w - edge, BRIGHT, text);
         done = S.t; total = play_length(s) + (s->loop ? FADE : 0);
         if (s->loop && S.fade) done = total - S.fade;
         else if (s->loop && S.repeat == REP_ONE) { total = s->intro + s->loop; if (done >= s->intro) done = s->intro + (done - s->intro) % s->loop; }
         if (done > total) done = total;
-        clock_text(text, sizeof text, done); put(nt, ROW + 1, 2, WHITE, text);
-        clock_text(text, sizeof text, total); put_right(nt, ROW + 1, 30, WHITE, text);
+        clock_text(text, sizeof text, done); put(c, ROW + 1, edge, WHITE, text);
+        clock_text(text, sizeof text, total); put_right(c, ROW + 1, c->w - edge, WHITE, text);
     }
-    const unsigned px = total ? done * (BAR_CELLS * 8) / total : 0;
-    for (unsigned i = 0; i < BAR_CELLS; ++i) nt[(ROW + 1) * 32 + 7 + i] = (uint8_t)(BAR_TILE + (px >= i * 8 + 8 ? 8 : px > i * 8 ? px - i * 8 : 0));
+    const unsigned px = total ? done * (unsigned)(cells * 8) / total : 0;
+    for (unsigned i = 0; i < (unsigned)cells; ++i) c->t[(ROW + 1) * c->w + edge + 5 + (int)i] = (uint8_t)(BAR_TILE + (px >= i * 8 + 8 ? 8 : px > i * 8 ? px - i * 8 : 0));
     static const struct { uint8_t row, col; } k_at[BUTTONS] = {{ROW + 3, 3}, {ROW + 3, 6}, {ROW + 3, 9}, {ROW + 3, 13}, {ROW + 5, 3}, {ROW + 5, 18}};
     for (int b = 0; b < BUTTONS; ++b) {
         const char *s = b == B_PREV ? PREV : b == B_PLAY ? S.now != NONE && !S.paused ? PAUSE : PLAY : b == B_NEXT ? NEXT : b == B_ALL ? S.tab == T_QUEUE ? "CLEAR THE QUEUE" : "QUEUE THEM ALL"
                       : b == B_SHUFFLE ? S.shuffle ? "SHUFFLE ON" : "SHUFFLE OFF" : k_repeat[S.repeat];
         const int here = S.focus == F_BUTTONS && S.button == b;
-        put(nt, k_at[b].row, k_at[b].col, here ? BRIGHT : WHITE, s);
-        if (here) put(nt, k_at[b].row, k_at[b].col - 1, BRIGHT, ">");
+        put(c, k_at[b].row, mid + k_at[b].col, here ? BRIGHT : WHITE, s);
+        if (here) put(c, k_at[b].row, mid + k_at[b].col - 1, BRIGHT, ">");
     }
+}
+/* [WIDE] the songs after the one that plays, into out (SONGS bytes): their number. With shuffle the next round is not known yet. */
+static int coming(uint8_t *out)
+{
+    int n = 0;
+    if (S.now == NONE || S.repeat == REP_ONE) return 0;
+    for (int i = S.at + 1; i < S.n; ++i) out[n++] = S.order[i];
+    for (int i = 0; S.repeat == REP_ALL && !S.shuffle && i <= S.at && i < S.n; ++i)   /* (as make_order) */
+        if (S.src == T_QUEUE ? in_queue(S.order[i]) : !jingle(S.order[i])) out[n++] = S.order[i];
+    return n;
+}
+static void draw_side(Sheet *c, int x, int what)
+{
+    uint8_t list[SONGS];
+    char text[24];
+    const int n = what == P_QUEUE ? page(T_QUEUE, list) : coming(list);
+    put(c, LIST_ROW - 2, x, WHITE, what == P_QUEUE ? "YOUR QUEUE" : "COMING UP");
+    if (what == P_QUEUE && n) { snprintf(text, sizeof text, "%d", n); put_right(c, LIST_ROW - 2, x + c->side_w, DIM, text); }
+    if (!n) {
+        const char *s = what == P_QUEUE ? "NOTHING YET." : S.now == NONE ? "NOTHING IS ON." : S.repeat == REP_ONE ? "THIS SONG AGAIN." : "THE END.";
+        put(c, LIST_ROW, x, DIM, s);
+        if (what == P_QUEUE) put(c, LIST_ROW + 1, x, DIM, "START: ADD A SONG");
+        return;
+    }
+    int top = 0;                                        /* the queue: the song that plays from it, else its end, where songs come in */
+    if (what == P_QUEUE && n > LIST_ROWS) {
+        const int at = S.now != NONE && S.src == T_QUEUE && !S.msg_t ? in_queue(S.now) : 0;
+        top = at ? at - 1 - LIST_ROWS / 2 : n - LIST_ROWS;
+        if (top > n - LIST_ROWS) top = n - LIST_ROWS;
+        if (top < 0) top = 0;
+    }
+    for (int i = 0; i < LIST_ROWS && top + i < n; ++i) {
+        const int song = list[top + i], len = (int)strlen(k_song[song].name);
+        put(c, LIST_ROW + i, x, song == S.now && what == P_QUEUE ? BRIGHT : DIM, k_song[song].name);
+        snprintf(text, sizeof text, "MM%d", k_song[song].game);
+        if (len + 1 + (int)strlen(text) <= c->side_w) put_right(c, LIST_ROW + i, x + c->side_w, DIM, text);
+    }
+    if (top) put(c, LIST_ROW, x + c->side_w, DIM, UP);
+    if (top + LIST_ROWS < n) put(c, LIST_ROW + LIST_ROWS - 1, x + c->side_w, DIM, DOWN);
+}
+static void draw_sheet(Sheet *c)
+{
+    static const char *const k_tab[2][TABS] = {{"QUEUE", "ALL", "1", "2", "3", "4", "5", "6", "9", "10"}, {"QUEUE", "ALL", "MM1", "MM2", "MM3", "MM4", "MM5", "MM6", "MM9", "MM10"}};
+    const char *const *name = k_tab[c->w > 32];
+    int col = 0;
+    memset(c->t, 0, (size_t)(ROWS * c->w));
+    put_mid(c, 2, WHITE, "JUKEBOX");
+    for (int t = 0; t < TABS; ++t) if (tab_live(t)) col += (int)strlen(name[t]) + 1;
+    col = c->w > 32 ? (c->w - col + 1) / 2 : 3;
+    for (int t = 0; t < TABS; ++t) {
+        if (!tab_live(t)) continue;
+        put(c, 4, col, t == S.tab ? BRIGHT : DIM, name[t]);
+        col += (int)strlen(name[t]) + 1;
+    }
+    draw_list(c);
+    for (int i = 0; i < c->sides; ++i) draw_side(c, c->x + c->lists * (c->list_w + 2) + i * (c->side_w + 1), c->what[i]);
+    draw_player(c);
+    put_mid(c, 27, S.msg_t ? BRIGHT : DIM, help());
 }
 static void draw(void)
 {
-    static const char *const k_tab[TABS] = {"QUEUE", "ALL", "1", "2", "3", "4", "5", "6", "9", "10"};
     uint8_t nt[NT_BYTES] = {0};
-    int col = 3;
-    put(nt, 2, 12, WHITE, "JUKEBOX");
-    for (int t = 0; t < TABS; ++t) {
-        if (!tab_live(t)) continue;
-        put(nt, 4, col, t == S.tab ? BRIGHT : DIM, k_tab[t]);
-        col += (int)strlen(k_tab[t]) + 1;
-    }
-    draw_list(nt);
-    draw_player(nt);
-    const char *h = help();
-    put(nt, 27, (32 - (int)strlen(h)) / 2, S.msg_t ? BRIGHT : DIM, h);
-    rows_palette(nt, 2, 1);
-    rows_palette(nt, 20, 2);
+    Sheet c = {.t = nt, .w = 32, .x = 1, .lists = 1, .list_w = 28, .mark = 2, .name = 4, .arrow = 29};
+    draw_sheet(&c);
+    for (int i = 0; i < 64; ++i) nt[0x3C0 + i] = (uint8_t)(row_palette(i / 8 * 4) * 5 | row_palette(i / 8 * 4 + 2) * 5 << 4);
     size_t len = 0;
     const uint8_t *ci = cyc_ppu_ciram(&len);
     for (int i = 0; i < NT_BYTES; i += 32) if (!ci || len < NT_BYTES || memcmp(ci + i, nt + i, 32)) cyc_mod_ciram_upload((size_t)i, nt + i, 32);
+}
+/* [WIDE] The jukebox over a widescreen picture's whole width (user, 2026-12-27): the page's songs, and beside them the queue or
+ * what plays next, as much as fits. The presented picture only, as mm6_menu_wide.c: the console's own 32 columns stay
+ * underneath, so states and 4:3 do not know about it, and the pad does the same in both. out NULL: is it on the screen? */
+int mm6_jukebox_wide_paint(uint32_t *out, int width, int origin)
+{
+    static uint8_t tiles[ROWS * WIDE_COLS];
+    static const struct { uint8_t cols, lists, sides, roomy, any; } k_fit[] = {   /* any: on the QUEUE page too (one pane: what is next) */
+        {106, 2, 2, 0, 0}, {100, 2, 1, 1, 1}, {82, 2, 1, 0, 1}, {65, 1, 1, 1, 1}, {48, 1, 1, 0, 1}};
+    (void)origin;
+    if (!S.open || cyc_mod_isolated()) return 0;
+    if (!out) return 1;
+    Sheet c = {.t = tiles, .w = width / 8 > WIDE_COLS ? WIDE_COLS : width / 8, .side_w = SIDE_W};
+    int k = 0;
+    while (k < 5 && (c.w < k_fit[k].cols || (S.tab == T_QUEUE && !k_fit[k].any))) ++k;
+    if (k == 5) return 1;                               /* (no room: the console's picture stays) */
+    const int roomy = k_fit[k].roomy;
+    c.lists = k_fit[k].lists; c.sides = k_fit[k].sides; c.both = roomy;
+    c.list_w = roomy ? 33 : 27; c.mark = roomy ? 2 : 1; c.name = roomy ? 4 : 3; c.arrow = c.list_w;
+    if (c.w < 53) c.side_w = c.w - 30;                  /* (the longest names lose their game's number) */
+    c.x = (c.w - c.lists * (c.list_w + 2) - c.sides * (c.side_w + 1)) / 2;
+    c.what[0] = S.tab == T_QUEUE ? P_NEXT : P_QUEUE; c.what[1] = P_NEXT;
+    draw_sheet(&c);
+    const uint32_t back = cyc_render_color(0), rule = cyc_render_color(9);   /* (9: the bar's dark blue) */
+    for (int i = 0; i < width * ROWS * 8; ++i) out[i] = back;
+    const int left = (width - c.w * 8) / 2;
+    for (int row = 0; row < ROWS; ++row)
+        for (int col = 0; col < c.w; ++col) {
+            const uint8_t t = tiles[row * c.w + col];
+            if (t) cyc_render_tile(out, width, ROWS * 8, left + col * 8, row * 8, (uint16_t)(cyc_render_line_bg_table(row * 8) + t * 16), row_palette(row), 0, NULL, NULL);
+        }
+    for (int i = 0; i < c.sides; ++i) {                 /* a line before each pane */
+        const int x = left + (c.x + c.lists * (c.list_w + 2) + i * (c.side_w + 1)) * 8 - (i ? 2 : 5);
+        for (int y = (LIST_ROW - 2) * 8; y < (LIST_ROW + LIST_ROWS) * 8; ++y) if (x >= 0 && x < width) out[y * width + x] = rule;
+    }
+    return 1;
 }
 static void set_palette(void)
 {
