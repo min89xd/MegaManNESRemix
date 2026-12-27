@@ -450,6 +450,7 @@ static void drill(Obj *o)
         o->phase = DR_DEAD; o->aux = 120; o->timer = 0x30; o->vy = (DR_X - rel) & 0xFF;
         dr_row3(o, -1);
         spawn_child(o, DR_MULTI, px(o->x) + 16, px(o->y), 0);
+        en_screw(px(o->x), px(o->y));
         SFX(5, 0x2B);
     }
     o->cls = 0; o->hidden = 1;

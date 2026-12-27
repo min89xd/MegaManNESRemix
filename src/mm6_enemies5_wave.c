@@ -630,6 +630,7 @@ static void octoper(Obj *o)
     if (st == OC_DEAD) {
         oct_end(r, o->stage);
         o->fate = 3;
+        en_screw(px(o->x), px(o->y));
         return;
     }
     if (!r[WV_CHR]) oct_save_chr(r);

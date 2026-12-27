@@ -1734,6 +1734,7 @@ int en_take_hits(Obj *o)
         fprintf(stderr, "[enemies] hit %s ($%02X) shot $%02X hp %d -> %d%s\n", o->kd->name, o->kd->type, v, hp, o->hp, r == 2 ? " killed" : "");
     return r;
 }
+void en_screw(int x, int y) { if (x >= 0) mm6_shop_kill_roll(x, y < 16 ? 16 : y > 224 ? 224 : y); }
 static int take_hits(Obj *o)
 {
     uint8_t v = R(O_INBOX + o->slot);
@@ -1789,6 +1790,7 @@ static int take_hits(Obj *o)
             o->hp = 0;
             if (o->slot != 8 && mm6_weapons_mm5_gravity_kill(o->slot)) {   /* Gravity Hold: falls up (1D:B119) */
                 o->phase = EN5_FALL_UP; o->timer = 0; o->vx = o->vy = 0; o->cls = 0;
+                en_screw(px(o->x), px(o->y));             /* (MM5 gives nothing) */
                 return 2;
             }
             SFX(5, 0x2B); o->fate = 1; return 2;
