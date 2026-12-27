@@ -44,6 +44,7 @@
  * screen: the hook runs after 3F:E1DD has filled the OAM buffer $0200 for the next NMI's DMA.
  *
  * State: savestate record "mm6.options" (empty while closed; open: the cursor row and the copies). */
+#include "mm6_jukebox.h"
 #include "mm6_options.h"
 #include "mm6_stats.h"
 #include "mm6_net.h"
@@ -317,6 +318,7 @@ static int glyph(char c, uint8_t g[8])
     memcpy(g, k_extra[extra - EXTRA_CHARS], 8);
     return 1;
 }
+int mm6_options_glyph(char c, uint8_t g[8]) { return glyph(c, g); }
 static void poke_tile(int t, const uint8_t g[8])
 {
     for (int y = 0; y < 8; ++y) {
@@ -654,7 +656,7 @@ static void set_palette(void)
 static void move(int step);
 static void close_screen(void);
 /* ---- open / close -------------------------------------------------------- */
-int mm6_options_open(void) { return S.open; }
+int mm6_options_open(void) { return S.open || mm6_jukebox_is_open(); }   /* [JB] a screen of ours is over the title (or the pause menu) */
 static int copy_title(void)
 {
     size_t len = 0;

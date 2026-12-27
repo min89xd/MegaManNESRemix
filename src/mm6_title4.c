@@ -10,13 +10,14 @@
  * The remix's changes: the "IV" (rows 12-17, tiles $32-$57, BG palette 2 = MM6's VI roles) is cleared and the
  * NES REMIX strip of mm6_title_logo.h is drawn on rows 12-13 from column 8 into tiles $38-$53 (the attributes of
  * columns 8-11 / 20-23 there become palette 2); PRESS START / PASS WORD become the remix's menu (mm6_save.c owns
- * it: CONTINUE / NEW GAME / OPTIONS on rows 19 / 21 / 23 in MM4's font, row 23's attributes palette 1), with
+ * it: the rows of mm6_save.c from row 19 on, two apart, in MM4's font, row 23's attributes palette 1), with
  * MM4's cursor sprite on the row mm6_save.c's cursor is on. Input and the choice are mm6_save.c's. */
 #include "mm6_scene4_int.h"
 #include "mm6_title_logo.h"
 #include <string.h>
 
 void mm6_save_title_menu(int *rows, int *row);           /* mm6_save.c: 0 rows = no menu yet */
+const char *mm6_save_title_label(int i);                 /* its rows' words, "" past the last */
 
 
 enum {
@@ -60,12 +61,15 @@ static void menu(void)
     if (!rows) return;
     if (Q4.l2[0] != rows) {
         Q4.l2[0] = (uint8_t)rows;
-        static const char *const k3[3] = {"CONTINUE", "NEW GAME", "OPTIONS"}, *const k2[3] = {"NEW GAME", "OPTIONS", ""};
-        for (int i = 0; i < 3; ++i) text(MENU_ROW + 2 * (unsigned)i, rows == 3 ? k3[i] : k2[i]);
+        for (int i = 0; i < 4; ++i) text(MENU_ROW + 2 * (unsigned)i, mm6_save_title_label(i));
         /* row 23 (attribute row 5, bottom half): palette 1 under columns 6-15, as rows 18-21 */
         m4_ppu_write(0x23E9, (uint8_t)((m4_ppu_read(0x23E9) & 0x3F) | 0x40));
         m4_ppu_write(0x23EA, (uint8_t)((m4_ppu_read(0x23EA) & 0x0F) | 0x50));
         m4_ppu_write(0x23EB, (uint8_t)((m4_ppu_read(0x23EB) & 0x0F) | 0x50));
+        /* row 25 (attribute row 6, top half): the same */
+        m4_ppu_write(0x23F1, (uint8_t)((m4_ppu_read(0x23F1) & 0xF3) | 0x04));
+        m4_ppu_write(0x23F2, (uint8_t)((m4_ppu_read(0x23F2) & 0xF0) | 0x05));
+        m4_ppu_write(0x23F3, (uint8_t)((m4_ppu_read(0x23F3) & 0xF0) | 0x05));
     }
     W4(0x200, CUR_Y + 0x10 * row);
 }

@@ -4,6 +4,7 @@
  * supplies (or 0xFF filler), so save states and netplay stay reproducible:
  * the engine's PRG hash covers the whole expanded image. No ROM bytes are
  * shipped with this mod. */
+#include "mm6_jukebox.h"
 #include "mm6_versions.h"
 #include "mm6_scene9.h"   /* [MM9] */
 #include "mm6_stats.h"
@@ -2456,6 +2457,7 @@ void mm6_crossover_register(void)
     mm6_save_register();
     mm6_char_register();                                /* [PM] */
     mm6_options_register();
+    mm6_jukebox_register();                                /* [JB] */
     mm6_title_register();
     mm6_wily2_register();
     mm6_wily3_register();                               /* [S3] */

@@ -18,4 +18,6 @@
 #define mm6_music9_frame mm6_music10_frame
 #define mm6_music9_mix mm6_music10_mix
 #define mm6_music9_register mm6_music10_register
+#define mm6_music9_hold mm6_music10_hold
+#define mm6_music9_scan mm6_music10_scan
 #include "mm6_music9.c"

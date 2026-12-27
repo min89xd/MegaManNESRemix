@@ -205,7 +205,7 @@ typedef struct {
     Voice v[VOICES];
 } Seq;
 typedef struct { uint64_t pos; uint8_t id, on; } Effect;
-static struct {
+typedef struct {
     Seq q[SEQS];
     Effect e[SE_VOICES];
     float fade;                                          /* 1 = full */
@@ -218,7 +218,9 @@ static struct {
     float vol;                                           /* [MM10] the song's own volume (80 / 127 in all; MM9's: 64, fixed) */
 #endif
     float rate;                                          /* [T9] the fade's step (0: MM9's usual 3/1000 a 3 ms step) */
-} S;
+} Player;
+static Player S, H;                                      /* [JB] H: S put aside while the jukebox plays (s_held) */
+static uint8_t s_held;
 static int16_t s_ring[RING];
 static uint32_t s_rd, s_wr;
 
@@ -457,6 +459,58 @@ void mm6_music9_fade_frames(int frames) { if (S.song && frames > 0) { S.fading =
 int mm6_music9_song(void) { return S.song ? S.song - 1 + (M10 ? M10_FIRST_SONG : 0) : -1; }
 int mm6_music9_song_over(void) { for (int c = 0; c < SEQS; ++c) if (S.song && S.q[c].on) return 0; return 1; }   /* [T10] it does not loop and has played (it stays the song), or there is none */
 
+/* [JB] */
+void mm6_music9_hold(int on)
+{
+    if (on == s_held) return;
+    if (on) { H = S; memset(&S, 0, sizeof S); S.fade = 1.f; }
+    else { S = H; memset(&H, 0, sizeof H); }
+    s_held = (uint8_t)on;
+}
+/* the song's length without its sound, in 60 Hz frames: up to its loop, and of the loop (0: it ends). It has looped when
+ * every track is at a place, with the same wait, where all were before. 0 = neither within max frames */
+int mm6_music9_scan(int song, unsigned max, unsigned *intro, unsigned *loop)
+{
+    enum { BITS = 18, SIZE = 1 << BITS };
+    static struct { uint64_t h; uint32_t at; } seen[SIZE];
+    const double frame = FRAME_CYCLES2 / 2.0 / CPU_HZ * 1000.0 / 3.0;   /* 3 ms steps in one */
+    uint64_t last = 0;
+    if (!D || song_sound(song) < 0) return 0;
+    mm6_music9_start(song);
+    memset(seen, 0, sizeof seen);
+    for (unsigned t = 0; t < (unsigned)(max * frame); ++t) {
+        uint64_t h = 14695981039346656037u;
+        int on = 0;
+        for (int c = 0; c < SEQS; ++c) {
+            Seq *q = &S.q[c];
+            float per = (float)(q->tempo ? q->tempo : 1) * (float)q->timebase / 60000.f, rest = 3.f, next = q->frac / per;
+            while (q->on && next < rest) {               /* (render_seq's clock) */
+                rest -= next;
+                tick(q);
+                per = (float)(q->tempo ? q->tempo : 1) * (float)q->timebase / 60000.f;
+                next = 1.f / per;
+            }
+            q->frac = (next - rest) * per;
+            on |= q->on;
+            for (int i = 0; i < TRACKS; ++i) {
+                const Track *k = &q->t[i];
+                const uint32_t v[5] = {k->open ? k->pc : 0, k->open ? (uint32_t)k->wait : 0, k->depth > 0 ? k->stack[0] : 0, k->depth > 1 ? k->stack[1] : 0, k->depth};
+                for (int j = 0; j < 5; ++j) h = (h ^ v[j]) * 1099511628211u, h ^= h >> 29;
+            }
+        }
+        if (!on) { *intro = (unsigned)(t / frame) + 1; *loop = 0; mm6_music9_stop(); return 1; }
+        h |= 1;
+        if (h == last) continue;
+        last = h;
+        for (unsigned i = (unsigned)(h >> (64 - BITS));; i = (i + 1) & (SIZE - 1)) {
+            if (!seen[i].h) { seen[i].h = h; seen[i].at = t; break; }
+            if (seen[i].h == h) { *intro = (unsigned)(seen[i].at / frame + 0.5); *loop = (unsigned)((t - seen[i].at) / frame + 0.5); mm6_music9_stop(); return 1; }
+        }
+    }
+    mm6_music9_stop();
+    return 0;
+}
+
 /* ---- effects ------------------------------------------------------------------------------ */
 #if M10
 typedef struct { uint8_t snd, chan, prio; } Se;          /* [MM10] its whole table $802E77E0: by effect id, its sound, channels ($F in all) and priority */
@@ -570,35 +624,43 @@ void mm6_music9_mix(int16_t *out, size_t count)
         out[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
     }
 }
-/* the record is empty while nothing plays; in it, all offsets are inside the one archive load() accepts */
+/* the record is empty while nothing plays; in it, all offsets are inside the one archive load() accepts. [JB] While the jukebox
+ * holds the title's: S, then H */
 static int ss_get(uint8_t *out, int cap)
 {
-    int idle = !S.song;
+    int idle = !S.song && !s_held;
     for (int i = 0; i < SE_VOICES; ++i) idle &= !S.e[i].on;
     if (idle) return 0;
-    if (cap < (int)sizeof S) return -1;
+    if (cap < (int)sizeof S * (1 + s_held)) return -1;
     memcpy(out, &S, sizeof S);
-    return (int)sizeof S;
+    if (s_held) memcpy(out + sizeof S, &H, sizeof H);
+    return (int)sizeof S * (1 + s_held);
 }
-static int ss_valid(const uint8_t *in, int len) { return !len || (in && len == (int)sizeof S); }
+static int ss_valid(const uint8_t *in, int len) { return !len || (in && (len == (int)sizeof S || len == 2 * (int)sizeof S)); }
+static int player_ok(Player *p)
+{
+    if (p->step > STEP) p->step = 0;
+    for (int c = 0; c < SEQS; ++c) {
+        Seq *q = &p->q[c];
+        int ok = q->base <= q->end && q->end <= FILE_SIZE;
+        for (int i = 0; i < VOICES; ++i) ok &= q->v[i].wave < s_waves && q->v[i].track < TRACKS && q->v[i].a < 128 && q->v[i].r < 128;
+        if (!ok) { memset(p, 0, sizeof *p); p->fade = 1.f; return 0; }
+    }
+    for (int i = 0; i < SE_VOICES; ++i) if (!se_of(p->e[i].id)) p->e[i].on = 0;
+    return 1;
+}
 static int ss_set(const uint8_t *in, int len)
 {
     if (!ss_valid(in, len)) return 0;
     memset(&S, 0, sizeof S);
+    memset(&H, 0, sizeof H);
     S.fade = 1.f;
+    s_held = len > (int)sizeof S;
     s_rd = s_wr;
-    if (len && D) {
-        memcpy(&S, in, sizeof S);
-        if (S.step > STEP) S.step = 0;
-        for (int c = 0; c < SEQS; ++c) {
-            Seq *q = &S.q[c];
-            int ok = q->base <= q->end && q->end <= FILE_SIZE;
-            for (int i = 0; i < VOICES; ++i) ok &= q->v[i].wave < s_waves && q->v[i].track < TRACKS && q->v[i].a < 128 && q->v[i].r < 128;
-            if (!ok) { memset(&S, 0, sizeof S); S.fade = 1.f; return 0; }
-        }
-        for (int i = 0; i < SE_VOICES; ++i) if (!se_of(S.e[i].id)) S.e[i].on = 0;
-    }
-    return 1;
+    if (!len || !D) return 1;
+    memcpy(&S, in, sizeof S);
+    if (s_held) memcpy(&H, in + sizeof S, sizeof H);
+    return player_ok(&S) & (!s_held || player_ok(&H));
 }
 void mm6_music9_register(void)
 {

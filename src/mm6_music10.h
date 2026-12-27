@@ -56,4 +56,6 @@ uint8_t mm6_music10_channels(void);                     /* always 0: MM10's effe
 void mm6_music10_frame(uint8_t audible);
 void mm6_music10_mix(int16_t *samples, size_t count);
 void mm6_music10_register(void);
+void mm6_music10_hold(int on);                          /* [JB] on: the song (and effects) put aside as they are; off: back again */
+int mm6_music10_scan(int song, unsigned max, unsigned *intro, unsigned *loop);   /* [JB] QA: mm6_music_juke_scan */
 #endif

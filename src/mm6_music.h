@@ -26,4 +26,13 @@ void mm6_music_select_page(int old_page, int page);    /* [SEL] stage select pag
 int mm6_music_fx(int game, uint8_t id);                /* MM1-MM5's own effect id, in any stage; 0 = that game is not there */
 int mm6_music_game_sound(int game, uint8_t id);        /* MM6's sound id as game's own (1-5); 0 = none, play MM6's */
 int mm6_music_stage_sound(uint8_t id);                 /* the same for the current stage's game */
+/* [JB] the jukebox: its own song over the title, whose music waits where it is. game: 1-6, 9, 10; id: that game's own song number */
+int mm6_music_juke_ready(int game);
+void mm6_music_juke_open(void);
+void mm6_music_juke_close(void);
+void mm6_music_juke_play(int game, uint8_t id);
+void mm6_music_juke_stop(void);
+void mm6_music_juke_pause(int on);
+void mm6_music_juke_fade(int frames);                  /* then it stops */
+int mm6_music_juke_scan(int game, uint8_t id, unsigned max, unsigned *intro, unsigned *loop, int *same);   /* QA */
 #endif

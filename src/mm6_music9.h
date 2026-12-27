@@ -34,4 +34,6 @@ uint8_t mm6_music9_channels(void);                      /* NES channels MM9 effe
 void mm6_music9_frame(uint8_t audible);                 /* same bits: the music channels no MM6 effect holds */
 void mm6_music9_mix(int16_t *samples, size_t count);
 void mm6_music9_register(void);
+void mm6_music9_hold(int on);                          /* [JB] on: the song (and effects) put aside as they are; off: back again */
+int mm6_music9_scan(int song, unsigned max, unsigned *intro, unsigned *loop);   /* [JB] QA: mm6_music_juke_scan */
 #endif

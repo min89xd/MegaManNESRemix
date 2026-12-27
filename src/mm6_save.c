@@ -69,6 +69,7 @@
  * (bits 0-7) and Enker, Punk and Ballade (8-10), then the other two characters'.
  * [MG] Version 31 adds 135 after them (file bytes 257-391, mm6_megal.c): WILY'S MEGALOPOLIS, for each character and each difficulty 15:
  * stages won, lives, the order's seed (3), deaths (2), game overs, seconds (3); the most stages won, the fastest clear in seconds (3). */
+#include "mm6_jukebox.h"
 #include "mm6_post.h"
 #include "mm6_stats.h"
 #include "mm6_wget.h"
@@ -221,6 +222,7 @@ void mm6_save_settings_load(void)
     char line[80];
     int v, c[3];
     if (s_room_sort >= 0) mm6_weapons_menu_view(s_room_sort);
+    mm6_jukebox_settings_begin();
     if (!f) return;
     while (fgets(line, sizeof line, f)) {
         if (sscanf(line, "weapon-sort %d", &v) == 1) { if (s_room_sort < 0) mm6_weapons_menu_view(v < 0 ? 0 : v); }
@@ -229,7 +231,7 @@ void mm6_save_settings_load(void)
         else if (sscanf(line, "menu-color %d %d %d %d", &v, &c[0], &c[1], &c[2]) == 4) {
             mm6_menu_theme.on = v != 0;
             for (int i = 0; i < 3; ++i) mm6_menu_theme.rgb[i] = (uint8_t)(c[i] < 0 ? 0 : c[i] > 255 ? 255 : c[i]);
-        }
+        } else mm6_jukebox_settings_line(line);
     }
     fclose(f);
 }
@@ -242,6 +244,7 @@ void mm6_save_settings_store(void)
     fprintf(f, "menu-color %d %d %d %d\n", mm6_menu_theme.on, mm6_menu_theme.rgb[0], mm6_menu_theme.rgb[1], mm6_menu_theme.rgb[2]);
     if (s_players > 1) fprintf(f, "players %d\n", s_players);
     if (s_intro_seen) fprintf(f, "intro-seen 1\n");
+    mm6_jukebox_settings_write(f);
     fclose(f);
 }
 /* [INTRO] has the remix's intro played on this install? (mm6_title.c: the first launch always shows it) From the file, not
@@ -521,26 +524,33 @@ void mm6_save_write(void) { if (s_on) write_save(); }
 /* ---- hooks ---------------------------------------------------------------- */
 static int on_password_shown(uint16_t addr) { (void)addr; write_save(); mm6_wget_done(); mm6_post_arm(); return 0; }
 
-/* The title menu has no passwords. Without a save it reads NEW GAME over OPTIONS; with one, CONTINUE
- * (the cursor's start) over NEW GAME over OPTIONS. MM6's lines are P R E S S _ S T A R T (cursor
+/* The title menu has no passwords. Without a save it starts with NEW GAME; with one, with CONTINUE
+ * (the cursor's start) over it. MM6's lines are P R E S S _ S T A R T (cursor
  * $05B1 = 0: a new game) and P A S S _ W O R D ($05B1 = 1: 3F:F2C2, which on_password_entry turns
  * into loading the save). The title has its own small letter set (A $04, C $05, D $06, E $07, M $08,
  * O $09, P $0A, R $0B, S $0C, T $0D, W $0E) without N, I, U, G: those are drawn (in the same 7x7
  * colour-2 style) into BG tiles the title screen does not show.
- * A third row goes two rows under PASS WORD (nametable row 25, blank; (C)CAPCOM 1993 is on row 27).
+ * [JB] The rows: CONTINUE (with a save), NEW GAME, JUKEBOX, OPTIONS. NEW GAME and JUKEBOX stand on MM6's two lines, CONTINUE two rows
+ * above them (row 19), OPTIONS two below (row 25; (C)CAPCOM 1993 is on row 27). J, K, B, X are drawn too.
  * The rows are this file's, not MM6's (whose cursor only toggles between two): the hook at 3E:CEB9
  * (after the frame's input, before the loop tests it) reads the newly pressed buttons $42, moves the
- * cursor ($04CD: Y $AB + 16 per row), and on START / A either sets $05B1 for the row and lets MM6 go
+ * cursor ($04CD: Y $AB + 16 per row, $9B with four rows), and on START / A either sets $05B1 for the row and lets MM6 go
  * on, or (OPTIONS) clears them and opens mm6_options.c's screen, which then gets every press. */
-static const uint8_t k_glyph[4][8] = {
+static const uint8_t k_glyph[8][8] = {
     {0x63, 0x73, 0x7B, 0x6F, 0x67, 0x63, 0x63, 0x00},   /* N */
     {0x7E, 0x18, 0x18, 0x18, 0x18, 0x18, 0x7E, 0x00},   /* I */
     {0x63, 0x63, 0x63, 0x63, 0x63, 0x63, 0x3E, 0x00},   /* U */
     {0x3F, 0x60, 0x60, 0x67, 0x63, 0x63, 0x3F, 0x00},   /* G */
+    {0x03, 0x03, 0x03, 0x03, 0x63, 0x63, 0x3E, 0x00},   /* J */
+    {0x63, 0x66, 0x6C, 0x78, 0x7C, 0x6E, 0x67, 0x00},   /* K */
+    {0x7E, 0x63, 0x63, 0x7E, 0x63, 0x63, 0x7E, 0x00},   /* B */
+    {0x63, 0x77, 0x3E, 0x1C, 0x3E, 0x77, 0x63, 0x00},   /* X */
 };
 enum { ROW_TOP = 0xAB, ROW_STEP = 0x10, SFX_CURSOR = 0x32,
        PAD_A = 0x80, PAD_START = 0x10, PAD_UP = 0x08, PAD_DOWN = 0x04 };
-static int s_menu = -1;   /* this title's menu: -1 not drawn yet, 0 NEW GAME + OPTIONS, 1 CONTINUE + NEW GAME + OPTIONS */
+static int s_menu = -1;   /* this title's menu: -1 not drawn yet, 0 NEW GAME + JUKEBOX + OPTIONS, 1 CONTINUE before them */
+#define MENU_ROWS (s_menu > 0 ? 4 : 3)
+#define MENU_TOP (ROW_TOP - (s_menu > 0 ? ROW_STEP : 0))   /* the cursor's Y on the first row */
 static int s_row;         /* the cursor's row, 0 at the top */
 static uint8_t s_slot_continue;   /* the slot screen was opened by CONTINUE (1) or NEW GAME (0) */
 
@@ -557,55 +567,63 @@ static int on_title(uint16_t addr)
     for (size_t i = 0; i + sizeof pass <= 0x3C0 && !at2; ++i) if (!memcmp(ci + i, pass, sizeof pass)) at2 = i;
     if (!at1 || !at2) return 0;                            /* the title was just drawn: write the menu */
     const int save = have_save();
-    uint8_t used[256] = {0}, tile[4];
+    uint8_t used[256] = {0}, tile[8];
     for (size_t i = 0; i < 0x3C0; ++i)
         if ((i < at1 || i >= at1 + sizeof start) && (i < at2 || i >= at2 + sizeof pass)) used[ci[i]] = 1;
     for (int t = 0x61; t <= 0x7C; ++t) used[t] = 1;        /* mm6_title.c's NES REMIX strip */
     int n = 0;
-    for (int t = 0xFF; t > 0x10 && n < 4; --t) if (!used[t]) tile[n++] = (uint8_t)t;
-    if (n < 4) { fprintf(stderr, "[save] title: no free tiles for the menu\n"); return 0; }
-    for (int g = 0; g < 4; ++g)
+    for (int t = 0xFF; t > 0x10 && n < 8; --t) if (!used[t]) tile[n++] = (uint8_t)t;
+    if (n < 8) { fprintf(stderr, "[save] title: no free tiles for the menu\n"); return 0; }
+    for (int g = 0; g < 8; ++g)
         for (int y = 0; y < 8; ++y) {
             cyc_mod_chr_poke((uint16_t)(tile[g] * 16 + y), 0);              /* colour 2: plane 1 only */
             cyc_mod_chr_poke((uint16_t)(tile[g] * 16 + 8 + y), k_glyph[g][y]);
         }
-    const uint8_t N = tile[0], I = tile[1], U = tile[2], G = tile[3];
+    const uint8_t N = tile[0], I = tile[1], U = tile[2], G = tile[3], J = tile[4], K = tile[5], B = tile[6], X = tile[7];
     const uint8_t cont[11] = {0x05, 0x09, N, 0x0D, I, N, U, 0x07, 0, 0, 0};              /* CONTINUE */
     const uint8_t newg[11] = {N, 0x07, 0x0E, 0x00, G, 0x04, 0x08, 0x07, 0, 0, 0};       /* NEW GAME */
+    const uint8_t juke[9] = {J, U, K, 0x07, B, 0x09, X, 0, 0};                          /* JUKEBOX */
     const uint8_t opts[9] = {0x09, 0x0A, 0x0D, I, 0x09, N, 0x0C, 0, 0};                 /* OPTIONS */
-    cyc_mod_ciram_upload(at1, save ? cont : newg, sizeof start);
-    cyc_mod_ciram_upload(at2, save ? newg : opts, sizeof pass);
-    if (save) {                                            /* the third row, two under PASS WORD */
-        size_t row3 = at2 + 64;
-        int blank = row3 + sizeof opts <= 0x3C0;
-        for (size_t c = 0; blank && c < sizeof opts; ++c) blank = ci[row3 + c] == 0;
-        if (blank) {
-            cyc_mod_ciram_upload(row3, opts, sizeof opts);
-            /* its attribute quadrants (shared with the Earth's palette there) take the row above's palette */
-            const int r2 = (int)(at2 / 32), r3 = r2 + 2;
-            for (int c = (int)(at2 % 32); c < (int)(at2 % 32) + (int)sizeof opts && c < 32; c += 2) {
-                size_t src = 0x3C0 + (size_t)(r2 / 4) * 8 + (size_t)c / 4, dst = 0x3C0 + (size_t)(r3 / 4) * 8 + (size_t)c / 4;
-                int ss = ((r2 % 4) / 2) * 4 + ((c % 4) / 2) * 2, ds = ((r3 % 4) / 2) * 4 + ((c % 4) / 2) * 2;
-                uint8_t a = (uint8_t)((ci[dst] & ~(3 << ds)) | ((ci[src] >> ss & 3) << ds));
-                cyc_mod_ciram_upload(dst, &a, 1);
-            }
+    cyc_mod_ciram_upload(at1, newg, sizeof newg);
+    cyc_mod_ciram_upload(at2, juke, sizeof juke);
+    /* OPTIONS two rows under them; CONTINUE two above */
+    for (int k = 0; k <= save; ++k) {
+        const uint8_t *const words = k ? cont : opts;
+        const size_t n = k ? sizeof cont : sizeof opts, near = k ? at1 : at2, row = k ? at1 - 64 : at2 + 64;
+        int blank = row + n <= 0x3C0;
+        for (size_t c = 0; blank && c < n; ++c) blank = ci[row + c] == 0;
+        if (!blank) { fprintf(stderr, "[save] title: no room for a row of the menu\n"); continue; }
+        cyc_mod_ciram_upload(row, words, n);
+        /* its attribute quadrants (under OPTIONS shared with the Earth's palette) take the near row's palette */
+        const int r2 = (int)(near / 32), r3 = (int)(row / 32), c0 = (int)(near % 32);
+        for (int c = c0; c < c0 + (int)n && c < 32; c += 2) {
+            size_t src = 0x3C0 + (size_t)(r2 / 4) * 8 + (size_t)c / 4, dst = 0x3C0 + (size_t)(r3 / 4) * 8 + (size_t)c / 4;
+            int ss = ((r2 % 4) / 2) * 4 + ((c % 4) / 2) * 2, ds = ((r3 % 4) / 2) * 4 + ((c % 4) / 2) * 2;
+            uint8_t a = (uint8_t)((ci[dst] & ~(3 << ds)) | ((ci[src] >> ss & 3) << ds));
+            cyc_mod_ciram_upload(dst, &a, 1);
         }
-        else fprintf(stderr, "[save] title: no room under the menu for OPTIONS\n");
     }
     s_menu = save;
     s_row = 0;
     W(0x05B1, save);                                       /* the top row: CONTINUE ($05B1 1) or NEW GAME (0) */
-    W(0x04CD, ROW_TOP);
+    W(0x04CD, MENU_TOP);
     return 0;
 }
 /* the menu's rows (0 before it is drawn) and the cursor's row, for another game's title (mm6_title.c) */
 void mm6_save_title_menu(int *rows, int *row)
 {
-    *rows = s_menu < 0 ? 0 : s_menu ? 3 : 2;
+    *rows = s_menu < 0 ? 0 : MENU_ROWS;
     *row = s_row;
 }
 int mm6_title_sfx(uint8_t id);        /* mm6_title.c: another game's title plays its own menu sounds */
 int mm6_title_input_blocked(void);    /* mm6_title.c: another game's intro is playing */
+/* [JB] its i-th row's words */
+const char *mm6_save_title_label(int i)
+{
+    static const char *const k[4] = {"CONTINUE", "NEW GAME", "JUKEBOX", "OPTIONS"};
+    i += s_menu > 0 ? 0 : 1;
+    return s_menu >= 0 && i >= 0 && i < 4 ? k[i] : "";
+}
 static void title_sfx(uint8_t id) { if (!mm6_title_sfx(id)) W(0x00DC, id); }
 static void start_game(void)
 {
@@ -649,10 +667,16 @@ static int on_title_input(uint16_t addr)
     if (s_menu < 0) return 0;
     mm6_stats_title();
     uint8_t pressed = R(0x0042);
+    if (mm6_jukebox_is_open()) {                           /* [JB] */
+        W(0x0042, 0);
+        mm6_jukebox_title_frame(pressed);
+        if (!mm6_jukebox_is_open()) W(0x04CD, MENU_TOP + ROW_STEP * s_row);
+        return 0;
+    }
     if (mm6_options_open()) {
         W(0x0042, 0);
         mm6_options_title_frame(pressed);
-        if (!mm6_options_open()) W(0x04CD, ROW_TOP + ROW_STEP * s_row);   /* back on the title */
+        if (!mm6_options_open()) W(0x04CD, MENU_TOP + ROW_STEP * s_row);   /* back on the title */
         const int picked = mm6_options_slot_taken();
         const int player = mm6_options_player_taken();
         if (picked) {                                      /* the slot screen chose: who plays, then MM6 starts the game */
@@ -669,9 +693,15 @@ static int on_title_input(uint16_t addr)
         else if (done < 0) show_slots(s_slot);
         return 0;
     }
-    const int rows = s_menu ? 3 : 2, options = rows - 1;
+    const int rows = MENU_ROWS, options = rows - 1, jukebox = rows - 2;
     if (pressed & (PAD_START | PAD_A)) {
-        if (s_row == options && mm6_net_locked()) { W(0x0042, 0); return 0; }   /* (not online: mm6_options.c) */
+        if (s_row >= jukebox && mm6_net_locked()) { W(0x0042, 0); return 0; }   /* (not online: mm6_options.c) */
+        if (s_row == jukebox) {                            /* [JB] (MM6's sound: the title's own waits with its music) */
+            W(0x00DC, 0x33);
+            W(0x0042, 0);
+            mm6_jukebox_show();
+            return 0;
+        }
         title_sfx(0x33);
         if (s_row == options) {
             W(0x0042, 0);
@@ -694,7 +724,7 @@ static int on_title_input(uint16_t addr)
         title_sfx(SFX_CURSOR);
         W(0x0042, pressed & (uint8_t)~(PAD_UP | PAD_DOWN));
     }
-    W(0x04CD, ROW_TOP + ROW_STEP * s_row);
+    W(0x04CD, MENU_TOP + ROW_STEP * s_row);
     return 0;
 }
 static int on_password_entry(uint16_t addr)
@@ -927,7 +957,7 @@ static int ss_get(uint8_t *out, int cap)
 static int ss_valid(const uint8_t *in, int len)
 {
     return !len || (in && (len == 2 || len == 4 || ((len == 6 || len == 8) && in[4] >= 1 && in[4] <= MM6_SAVE_SLOTS && in[5] <= 1))
-                    && in[0] <= 1 && (len < 8 || (in[6] <= 2 && in[7] <= 2)));
+                    && in[0] <= 1 && (len < 8 || (in[6] <= 2 && in[7] <= 3)));
 }
 static int ss_set(const uint8_t *in, int len)
 {

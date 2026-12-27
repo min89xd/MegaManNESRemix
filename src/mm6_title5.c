@@ -12,8 +12,8 @@
  * mm6_title_logo.h is drawn on rows 12-13 from column 8 on BG palette 1 (0F 26 20 16: MM6's VI roles) into 28
  * tiles the title does not use ($2B-$3F, $4B-$4F, $5B-$5C of bank $C4, patched into the CHR picture whenever
  * the title's banks are in, m5_title_chr); PRESS START / PASS WORD become the remix's menu (mm6_save.c owns it:
- * CONTINUE / NEW GAME / OPTIONS on rows 21 / 23 / 25 in MM5's title font; C, G and I, which that font lacks,
- * are copied from MM5's ASCII font in bank $C2 into the unused digit tiles $03-$05); the ©CAPCOM 1992 line is
+ * NEW GAME / JUKEBOX / OPTIONS on rows 21 / 23 / 25, with a save CONTINUE on row 19, in MM5's title font; B, C, G and I, which that font lacks,
+ * are copied from MM5's ASCII font in bank $C2 into the unused digit tiles $03-$06); the ©CAPCOM 1992 line is
  * cleared. MM5's cursor sprite sits on mm6_save.c's row; its sounds are $27 (cursor) and $28 (choice). */
 #include "mm6_scene5_int.h"
 #include "mm6_title_logo.h"
@@ -21,6 +21,7 @@
 #include <string.h>
 
 void mm6_save_title_menu(int *rows, int *row);           /* mm6_save.c: 0 rows = no menu yet */
+const char *mm6_save_title_label(int i);                 /* its rows' words, "" past the last */
 
 static uint8_t b0c(unsigned a) { return m5_b(0x0C, a); }  /* the intro's bank at $A000 */
 static uint8_t b17(unsigned a) { return m5_b(0x17, a); }
@@ -56,14 +57,14 @@ static void title_patch(void)                            /* the remix's changes 
     m5_ppu_write(0x23DD, 0xF5);
     for (unsigned c = 10; c < 22; ++c) nt_put(26, c, 0); /* ©CAPCOM 1992 */
 }
-/* the CHR picture (rebuilt by the model from the bank registers): the strip and the three letters */
+/* the CHR picture (rebuilt by the model from the bank registers): the strip and the four letters */
 void m5_title_chr(void)
 {
     if (Q5.bank[0] != 0xC4 || Q5.bank[1] != 0xC6) return;
     for (int t = 0; t < MM6_LOGO_TILES; ++t)
         for (int i = 0; i < 16; ++i) cyc_mod_chr_poke((uint16_t)(k_logo_tiles[t] * 16 + i), k_logo_chr[t][i]);
-    static const uint8_t k_from[3] = {0x43, 0x47, 0x49};  /* C G I of the ASCII font (2 KB bank $C2) */
-    for (int k = 0; k < 3; ++k) {
+    static const uint8_t k_from[4] = {0x43, 0x47, 0x49, 0x42};  /* C G I B of the ASCII font (2 KB bank $C2) */
+    for (int k = 0; k < 4; ++k) {
         const uint8_t *src = m5_chr(0xC2 + (k_from[k] >> 6)) + (k_from[k] & 0x3F) * 16;
         for (int i = 0; i < 8; ++i) {                    /* its colour 1 becomes the title font's colour 2 */
             cyc_mod_chr_poke((uint16_t)((3 + k) * 16 + i), 0);
@@ -76,6 +77,7 @@ static uint8_t glyph(char ch)
     if (ch == 'C') return 0x03;
     if (ch == 'G') return 0x04;
     if (ch == 'I') return 0x05;
+    if (ch == 'B') return 0x06;
     return ch >= 'A' && ch <= 'Z' ? (uint8_t)(0x0A + ch - 'A') : 0;
 }
 static void text(unsigned row, const char *s)            /* 11 cells from column 6 */
@@ -89,13 +91,14 @@ static void menu(void)
     if (!rows) return;
     if (Q5.l[9] != rows) {
         Q5.l[9] = (uint8_t)rows;
-        static const char *const k3[3] = {"CONTINUE", "NEW GAME", "OPTIONS"}, *const k2[3] = {"NEW GAME", "OPTIONS", ""};
-        for (int i = 0; i < 3; ++i) text(MENU_ROW + 2 * (unsigned)i, rows == 3 ? k3[i] : k2[i]);
-        if (rows == 3) {                                 /* row 25 (top of attribute row 6), columns 6-13: palette 0 */
-            m5_ppu_write(0x23F1, 0xF3); m5_ppu_write(0x23F2, 0x30); m5_ppu_write(0x23F3, 0x0C);
-        }
+        for (int i = 0; i < 4; ++i) text(MENU_ROW + 2 * (unsigned)i - (rows == 4 ? 2 : 0), i < rows ? mm6_save_title_label(i) : "");
+        /* row 25 (top of attribute row 6), columns 6-13: palette 0 */
+        m5_ppu_write(0x23F1, 0xF3); m5_ppu_write(0x23F2, 0x30); m5_ppu_write(0x23F3, 0x0C);
+        /* row 19 (bottom of attribute row 4), columns 6-15: the same */
+        static const uint8_t keep[3] = {0x3F, 0x0F, 0x0F};
+        for (unsigned i = 0; i < 3; ++i) m5_ppu_write(0x23E1 + i, Q5.ciram[0x3E1 + i] & keep[i]);
     }
-    W5(0x200, CUR_Y + 0x10 * row);
+    W5(0x200, CUR_Y - (rows == 4 ? 0x10 : 0) + 0x10 * row);
 }
 
 /* ---- the intro (bank $0C) ------------------------------------------------------------------------------ */
