@@ -52,6 +52,7 @@
  *   arenas (screens 8-15) are not converted: they are the Robot Master stages'
  *   boss rooms (H5: play them as guests, as mm6_wily4h.c does for MM4).
  * Runtime state is in RAM or in the "mm6.crossover5" savestate record. */
+#include "mm6_versions.h"
 #include "mm6_crossover.h"
 #include "mm6_crossover5.h"
 #include "mm6_layer4.h"   /* [F5] */
@@ -77,15 +78,10 @@ static uint32_t fnv(const uint8_t *p, size_t n)
 }
 int mm6_crossover_set_mm5_rom(const char *path)
 {
-    FILE *f = fopen(path, "rb");
-    if (!f) return 0;
-    uint8_t head[16];
-    uint8_t *rom = malloc(MM5_PRG_SIZE + MM5_CHR_SIZE);
-    int ok = rom && fread(head, 1, 16, f) == 16 && !memcmp(head, "NES\x1a", 4) && head[4] == 16 && head[5] == 32 &&
-             !(head[6] & 4) && fread(rom, 1, MM5_PRG_SIZE + MM5_CHR_SIZE, f) == MM5_PRG_SIZE + MM5_CHR_SIZE &&
-             fnv(rom, MM5_PRG_SIZE) == MM5_PRG_FNV && fnv(rom + MM5_PRG_SIZE, MM5_CHR_SIZE) == MM5_CHR_FNV;
-    fclose(f);
-    if (!ok) { free(rom); fprintf(stderr, "[crossover] %s is not Mega Man 5 (USA)\n", path); return 0; }
+    uint8_t *rom = mm6_rom_payload(path, 5, MM5_PRG_SIZE + MM5_CHR_SIZE);
+    if (!rom || fnv(rom, MM5_PRG_SIZE) != MM5_PRG_FNV || fnv(rom + MM5_PRG_SIZE, MM5_CHR_SIZE) != MM5_CHR_FNV) {
+        free(rom); fprintf(stderr, "[crossover] %s is not Mega Man 5 (USA)\n", path); return 0;
+    }
     free(s_mm5); s_mm5 = rom;
     return 1;
 }

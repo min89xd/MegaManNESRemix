@@ -1,7 +1,7 @@
 /* [MM9] Mega Man 9's screen before a boss stage (mm6_intro9.c): present when the player's MM9 files are. */
 #ifndef MM6_INTRO9_H
 #define MM6_INTRO9_H
-int mm6_intro9_load(const char *dir);            /* st_start.bin, beside the stage files; 0 = not usable */
+int mm6_intro9_load(void);                       /* st_start.bin, beside the stage files; 0 = not usable */
 void mm6_intro9_enable(int on);
 /* [WGET] the band and stars for MM9's weapon-get screen (mm6_wget9.c): t is the intro's clock (band opens at 16, stars at
  * 48); dot is 240 lines of BG colours 0-3; band[r]: 16-line row r takes BG palette 1 */

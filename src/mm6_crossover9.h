@@ -14,7 +14,6 @@ int mm6_crossover_set_mm10_dir(const char *dir);   /* [MM10] its stages as this 
 int mm6_crossover_has_wii(int game);       /* Mega Man 9 / 10: 1 all there, 0 no folder named, -1 the folder does not have the whole game, -2 not all its downloads */
 enum { MM6X_WII_DLC = 4 };
 int mm6_crossover_wii_dlc(int game, int i, const char **name);   /* its download i is there; its name for the player (name may be NULL) */
-int mm6_crossover_part_wii(int game);      /* 1 when the folder named has stage files of it at all, this version's or not */
 void mm6_crossover_forget_wii(int game);   /* before another folder is named (mm6_files.c; not after the first power-on) */
 int mm6_crossover_has_mm9(int s);          /* MM9 stage s (0-7, st01-st08) is loaded and has a route here */
 int mm6x9_build(void);                     /* analyse the loaded stages; 0 when none */

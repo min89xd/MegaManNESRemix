@@ -3,7 +3,7 @@
 #include <stdint.h>
 void mm6_psel_register(void);
 void mm6_psel_power(void);
-void mm6_psel_load(const char *dir);          /* MM10's folder: game_lv_en.bin (without it mm6_options.c's list stands in) */
+void mm6_psel_load(void);          /* game_lv_en.bin (without it mm6_options.c's list stands in) */
 int mm6_psel_wanted(void);                    /* the title asks who plays (not in co-op or a net game; headless runs: MM6_SLOT_SCREEN=1) */
 int mm6_psel_ready(void);                     /* MM10's screen can be drawn */
 void mm6_psel_open(int who, int mask);        /* who it starts on (MM6_CHAR_*); bit n: character n can be chosen */

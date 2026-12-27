@@ -15,6 +15,7 @@ int mm6_select_identify(const char *path);
 /* The file of each of them in DIR, whatever its name: out[1-6], "" when it is not there. */
 typedef char Mm6RomPaths[7][1100];
 void mm6_select_scan_dir(const char *dir, Mm6RomPaths out);
+void mm6_select_scan_other(const char *dir, const char *out[6]);   /* the releases in it that cannot be used, by game: "European"; NULL none */
 #define MM6_SPECIAL_PAGE 11     /* the page of the special stages: MM10's (Enker, Punk, Ballade), the boss rematch room, Fake Man */
 void mm6_select_power(void);
 void mm6_select_register(void);

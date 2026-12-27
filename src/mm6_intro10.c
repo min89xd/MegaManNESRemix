@@ -15,6 +15,7 @@
  * black, so they are drawn into the background (four in a row would be more than 8 sprites on a line), and so is the black of the
  * boss's own picture. MM10's picture is 224 lines
  * high: 16 lines lower here, so that the stripes' rows are whole attribute rows. */
+#include "mm6_versions.h"
 #include "mm6_intro10.h"
 #include "mm6_net.h"
 #include "mm6_enemies9x.h"
@@ -38,22 +39,11 @@ static const uint8_t *s_map, *s_tiles, *s_pals, *s_names[8], *s_cyc;
 static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 static unsigned be16(const uint8_t *p) { return (unsigned)(p[0] << 8 | p[1]); }
 
-int mm6_intro10_load(const char *dir)
+int mm6_intro10_load(void)
 {
-    char path[1100];
-    if (snprintf(path, sizeof path, "%s/st_start.bin", dir) >= (int)sizeof path) return 0;
-    FILE *f = fopen(path, "rb");
-    uint8_t *d = f ? malloc(FILE_SIZE) : NULL;
-    int ok = d && fread(d, 1, FILE_SIZE, f) == FILE_SIZE && fgetc(f) == EOF;
-    if (f) fclose(f);
-    uint32_t h = 2166136261u;
-    for (int i = 0; ok && i < FILE_SIZE; ++i) h = (h ^ d[i]) * 16777619u;
-    if (!ok || h != FNV) {
-        free(d);
-        fprintf(stderr, "[intro10] %s is missing or not Mega Man 10 (USA, WiiWare)'s: MM6's boss screen\n", path);
-        return 0;
-    }
-    mm6_net_file(h);
+    uint8_t *d = mm6_wii_file(10, FILE_SIZE, FNV, NULL);
+    if (!d) { fprintf(stderr, "[intro10] Mega Man 10's st_start.bin was not found, or is changed: MM6's boss screen\n"); return 0; }
+    mm6_net_file(FNV);
     free(s_file);                                            /* (the file is known: its offsets need no check) */
     s_file = d;
     const uint8_t *tiles = d + (be32(d + 4) >> 1), *maps = d + (be32(d + 8) >> 1);

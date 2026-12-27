@@ -7,7 +7,7 @@
 #define MM6_SCENE9_H
 #include <stdint.h>
 enum { MM6_SCENE9_MAP = 1, MM6_SCENE9_ENDING, MM6_SCENE9_TITLE, MM6_SCENE9_POST };
-int mm6_scene9_load(const char *dir);             /* demo03-05.bin, dm04_txt_en.bin, m_demo01_en.bin, font_pal.bin */
+int mm6_scene9_load(void);                        /* demo03-05.bin, dm04_txt_en.bin, m_demo01_en.bin, font_pal.bin */
 int mm6_scene9_begin(int scene, int arg);         /* MAP: arg = Wily stage 0-3 */
 int mm6_scene9_active(void);
 int mm6_scene9_wanted(void);                      /* needs mm6_scene2.c's hooks */

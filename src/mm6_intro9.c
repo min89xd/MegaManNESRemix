@@ -13,6 +13,7 @@
  * sprites, wait a frame, count $05B1 down), which then fades out and returns as after MM6's screen. The drawing of the
  * sprites in that loop (3F:E1E1) is ours: the whole picture follows from the tick. MM9's picture is 224 lines high: 8 lines
  * lower here. State: savestate record "mm6.intro9" (the tick). */
+#include "mm6_versions.h"
 #include "mm6_intro9.h"
 #include "mm6_net.h"
 #include "mm6_intro10.h"
@@ -45,14 +46,11 @@ static struct { uint8_t on, pad; uint16_t tick; } S;
 static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 static unsigned be16(const uint8_t *p) { return (unsigned)(p[0] << 8 | p[1]); }
 
-int mm6_intro9_load(const char *dir)
+#define FILE_FNV 0xF810A4F1u
+int mm6_intro9_load(void)
 {
-    char path[1100];
-    if (snprintf(path, sizeof path, "%s/st_start.bin", dir) >= (int)sizeof path) return 0;
-    FILE *f = fopen(path, "rb");
-    uint8_t *d = f ? malloc(FILE_SIZE) : NULL;
-    int ok = d && fread(d, 1, FILE_SIZE, f) == FILE_SIZE && fgetc(f) == EOF;
-    if (f) fclose(f);
+    uint8_t *d = mm6_wii_file(9, FILE_SIZE, FILE_FNV, NULL);
+    int ok = d != NULL;
     if (ok) {                                                /* sections 0 (maps) and 1 (tiles), each offset checked */
         uint32_t m = be32(d + 4) >> 1, g = be32(d + 8) >> 1, e = be32(d + 12) >> 1;
         ok = m >= 32 && m + 72 <= g && g + 20 + TILES * 32 + 64 <= e && e <= FILE_SIZE && be32(d + m) + 8 + 2048 <= g - m;
@@ -65,12 +63,10 @@ int mm6_intro9_load(const char *dir)
     }
     if (!ok) {
         free(d);
-        fprintf(stderr, "[intro9] %s is missing or not Mega Man 9 (USA, WiiWare)'s: MM6's boss screen\n", path);
+        fprintf(stderr, "[intro9] Mega Man 9's st_start.bin was not found, or is changed: MM6's boss screen\n");
         return 0;
     }
-    uint32_t h = 2166136261u;
-    for (int i = 0; i < FILE_SIZE; ++i) h = (h ^ d[i]) * 16777619u;
-    mm6_net_file(h);
+    mm6_net_file(FILE_FNV);
     free(s_file);
     s_file = d;
     return 1;

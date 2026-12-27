@@ -4,7 +4,7 @@
 #include <stdint.h>
 void mm6_shop_register(void);
 void mm6_shop_enable(int on);
-int mm6_shop_load(const char *dir);              /* shp.bin, beside obj_dat.bin / obj_fnt.bin; 0 = not usable */
+int mm6_shop_load(void);                         /* shp.bin, beside obj_dat.bin / obj_fnt.bin; 0 = not usable */
 int mm6_shop_loaded(void);
 int mm6_shop_ready(void);                        /* loaded, and the crossover is on */
 /* the stage select (mm6_select.c): B opens it; while open every press comes here */

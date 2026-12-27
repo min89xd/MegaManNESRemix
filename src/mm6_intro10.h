@@ -3,7 +3,7 @@
 #ifndef MM6_INTRO10_H
 #define MM6_INTRO10_H
 #include <stdint.h>
-int mm6_intro10_load(const char *dir);           /* st_start.bin, beside the stage files; 0 = not usable */
+int mm6_intro10_load(void);                      /* st_start.bin, beside the stage files; 0 = not usable */
 int mm6_intro10_ready(int stage);                /* MM10 stage 0-7 (select order): the picture and his sprites are there */
 int mm6_intro10_end(void);                       /* frames until the fade out */
 void mm6_intro10_picture(int stage, int t, uint8_t (*dot)[256], uint8_t band[15]);     /* 240 lines of BG colours 0-3; 16-line rows in BG palette 1 */

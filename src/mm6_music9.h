@@ -17,7 +17,7 @@ enum { SE9_CURSOR = 0x00, SE9_SELECT = 0x01, SE9_ERROR = 0x02, SE9_BUY = 0x09, S
        SE9_THUNDER = 0x3A, SE9_LAVA = 0x3B, SE9_QUAKE = 0x45,
        SE9_CHARGE = 0x22, SE9_BAZOOKA = 0x26, SE9_HORNET = 0x27, SE9_JEWEL = 0x2A, SE9_TORNADO = 0x2B, SE9_TRIDENT = 0x2C, SE9_PLUG = 0x2D,
        SE9_PATH = 0x06, SE9_SAUCER = 0x07, SE9_WHISTLE = 0x08, SE9_BEAM_IN = 0x11, SE9_BEAM_OUT = 0x12, SE9_SHOCK = 0x18, SE9_SWITCH = 0x1B, SE9_ALARM = 0x1D, SE9_SHOT = 0x21 };
-int mm6_music9_load(const char *dir);                   /* the folder with rockman9.brsar; 1 = usable */
+int mm6_music9_load(void);                              /* the folder with rockman9.brsar; 1 = usable */
 int mm6_music9_ready(void);
 int mm6_music9_sfx(int id);                             /* 0 = no MM9 sounds: the caller plays its MM6 one */
 int mm6_music9_sfx_on(int id);                          /* it is playing */
