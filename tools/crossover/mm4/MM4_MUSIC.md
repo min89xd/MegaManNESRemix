@@ -75,7 +75,7 @@ Proposed entry (`MM4_BANK(b)` = where the crossover loader puts MM4 PRG bank b):
 | `$CB` | music transpose |
 | `$CC` / `$CD` | master fade rate / level |
 | `$CE` | priority of the effect that is playing |
-| `$CF` | channel-active bits of the driver's own effects (bit 3 = SQ1 … bit 0 = noise) |
+| `$CF` | channel-active bits of the driver's own effects (bit 0 = SQ1, 1 = SQ2, 2 = triangle, 3 = noise: the tick shifts it right from channel X = 3, SQ1, down) |
 | `$D0/$D1` | effect stream pointer |
 | `$D2-$D5` | effect delay and state |
 | `$D6/$D7` | effect mode (bit 7 = loops) / id of the looping effect |
