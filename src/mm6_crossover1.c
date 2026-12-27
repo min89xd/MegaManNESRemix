@@ -50,6 +50,7 @@
  * guts_paint draws MM1's open-record metatile there). Fire's flame-pillar
  * records 0-14 stay empty (mm6x1_override): a frozen pillar is a platform
  * object. Guts Man's lifts ($2C) are class-5 objects over the pits. */
+#include "mm6_versions.h"
 #include "mm6_coop.h"
 #include "mm6_keep.h"
 #include "mm6_crossover.h"
@@ -78,14 +79,8 @@ static uint32_t fnv(const uint8_t *p, size_t n)
 }
 int mm6_crossover_set_mm1_rom(const char *path)
 {
-    FILE *f = fopen(path, "rb");
-    if (!f) return 0;
-    uint8_t head[16];
-    uint8_t *rom = malloc(MM1_PRG_SIZE);
-    int ok = rom && fread(head, 1, 16, f) == 16 && !memcmp(head, "NES\x1a", 4) && head[4] == 8 && head[5] == 0 &&
-             !(head[6] & 4) && fread(rom, 1, MM1_PRG_SIZE, f) == MM1_PRG_SIZE && fnv(rom, MM1_PRG_SIZE) == MM1_PRG_FNV;
-    fclose(f);
-    if (!ok) { free(rom); fprintf(stderr, "[crossover] %s is not Mega Man (USA)\n", path); return 0; }
+    uint8_t *rom = mm6_rom_payload(path, 1, MM1_PRG_SIZE);
+    if (!rom || fnv(rom, MM1_PRG_SIZE) != MM1_PRG_FNV) { free(rom); fprintf(stderr, "[crossover] %s is not Mega Man (USA)\n", path); return 0; }
     free(s_mm1); s_mm1 = rom;
     return 1;
 }

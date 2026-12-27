@@ -43,11 +43,10 @@ This is a free fan project that runs as its own program on your computer. It con
 
 - A computer with **Linux**, a **Mac with Apple silicon** (macOS 27.3 or newer), or **Windows** (64-bit). The Windows version is new and has
   only been tested with Wine on Linux, not on a real Windows computer.
-- Your own copies of **all six NES games**, USA versions, as `.nes` files. The game won't start if one is missing. For
-  Mega Man 4, both USA versions work.
-- Your own copies of the USA WiiWare versions of **Mega Man 9 and Mega Man 10**, with all of their downloadable extras (DLC), **each
-  unpacked into a folder**. The game can't read `.wad` files, and it won't start without these two games. See
-  [Mega Man 9 and 10](#mega-man-9-and-10) below.
+- Your own copies of **all six NES games**, as `.nes` files. The game won't start if one is missing. The USA versions work, and so do the
+  ones from the Virtual Console (USA) and the Mega Man Legacy Collection. The European and Japanese NES versions don't.
+- Your own copies of the WiiWare versions of **Mega Man 9 and Mega Man 10**, with all of their downloadable extras (DLC). USA, Europe and
+  Japan all work. The game can't read `.wad` files, so you [unpack them first](#mega-man-9-and-10).
 
 Please don't ask for game files here. None are included, and none can be shared.
 
@@ -71,23 +70,34 @@ The game can't read `.wad` files, so unpack them first. A free tool that does it
 the `onefile` download. WiiPy has no window: you type its commands in a terminal.
 
 1. Put `wiipy` and your two Mega Man 9 `.wad` files, the game and its extras, in one folder, and open a terminal there.
-2. In that folder make a folder `mm9`, and in it the folders `game` and `dlc`. WiiPy doesn't make these itself.
-3. Type these commands, with your own files' names in the first two. On Windows write `.\wiipy` instead of `./wiipy`.
+2. Type these commands, with your own files' names in the last two. On Windows write `.\wiipy` instead of `./wiipy`.
 
 ```
-./wiipy wad unpack "Mega Man 9.wad" game9
-./wiipy wad unpack "Mega Man 9 DLC.wad" extras9
-./wiipy u8 unpack game9/00000002.app mm9/game/02_0000000d
-./wiipy u8 unpack extras9/00000002.app mm9/dlc/02_00000002
-./wiipy u8 unpack extras9/00000003.app mm9/dlc/03_00000003
-./wiipy u8 unpack extras9/00000004.app mm9/dlc/04_00000004
-./wiipy u8 unpack extras9/00000005.app mm9/dlc/05_00000005
+mkdir mm9
+./wiipy wad unpack "Mega Man 9.wad" mm9/game
+./wiipy wad unpack "Mega Man 9 DLC.wad" mm9/dlc
 ```
 
-Do the same for Mega Man 10, with 10 in place of 9. The numbers of the `.app` files and the folders in `game` and `dlc` stay the same.
+Do the same for Mega Man 10, with 10 in place of 9. In the launcher, pick the folder `mm9` for Mega Man 9 and `mm10` for Mega Man 10.
 
-In the launcher, pick the folder `mm9` for Mega Man 9 and `mm10` for Mega Man 10. Keep the names of the folders and files inside them: the
-game looks for them. If something is missing, the launcher says what. The folders `game9` and `extras9` can be deleted afterwards.
+If you unpacked them with another tool, that works too. The names of the folders don't matter: the game looks through the folder you pick
+and knows the files by what is in them. The game and its DLC only have to be in that one folder.
+
+### If a game isn't recognized
+
+The launcher says why when you pick it:
+
+| It says | What to do |
+|---|---|
+| That is the European (or Japanese) version | Only NES games say this. You need the USA, Virtual Console (USA) or Legacy Collection version. |
+| Its data was changed | It is a hack, a translation or a bad copy. Use an unchanged one. |
+| Still zipped | Unpack the `.zip`, `.7z` or `.rar` first. |
+| The folder holds .wad files | Unpack them as above. |
+| The files are still encrypted | They are the Wii shop's raw files. Unpack the `.wad` with WiiPy, which also decrypts it. |
+| Not all of its DLC | Put the missing downloads it names in the same folder. |
+
+If that doesn't help, open an [issue](https://github.com/visions85/MegaManNESRemix/issues) with a picture of the launcher's message, the
+exact size of the file or a list of what is in the folder, and where the version is from. Please don't attach the game itself.
 
 ## Building it yourself
 
@@ -156,7 +166,7 @@ On the stage select, choose a page with Select to change games.
 
 ## How finished is it?
 
-It is playable and still being worked on. This is version 0.97. Every Mega Man 9 and 10 stage has now been played from start to finish as
+It is playable and still being worked on. This is version 0.97.1. Every Mega Man 9 and 10 stage has now been played from start to finish as
 Mega Man, castles and endings included. Two players, Proto Man and Bass have been tested less there, so you may still find rough edges.
 
 ## For the curious

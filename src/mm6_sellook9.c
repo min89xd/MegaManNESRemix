@@ -31,6 +31,7 @@
 #ifndef SL10
 #define SL10 0                                      /* [MM10] mm6_sellook10.c builds this file again with SL10 1: MM10's page */
 #endif
+#include "mm6_versions.h"
 #include "mm6_sellook.h"
 #include "mm6_net.h"
 #include "mm6_scene9.h"
@@ -89,17 +90,8 @@ static uint8_t *s_file[2];                         /* st_sel_00.bin, font_pal.bi
 static const uint8_t *font_glyph(int g) { return s_file[1] && g > 0 && 0x20 + 8 * (g + 1) <= 1000 ? s_file[1] + 0x20 + 8 * g : NULL; }
 static uint8_t *load(const char *name, uint32_t size, uint32_t fnv)
 {
-    char path[1100];
-    const char *dir = mm6_en10x_dir();
-    if (!dir || snprintf(path, sizeof path, "%s/%s", dir, name) >= (int)sizeof path) return NULL;
-    FILE *f = fopen(path, "rb");
-    uint8_t *d = f ? malloc(size) : NULL;
-    int ok = d && fread(d, 1, size, f) == size && fgetc(f) == EOF;
-    if (f) fclose(f);
-    uint32_t h = 2166136261u;
-    for (uint32_t i = 0; ok && i < size; ++i) h = (h ^ d[i]) * 16777619u;
-    if (!ok || h != fnv) { free(d); if (dbg()) fprintf(stderr, TAG " %s: missing or not MM10's\n", path); return NULL; }
-    mm6_net_file(h);
+    uint8_t *d = mm6_wii_file(10, size, fnv, NULL);
+    if (d) mm6_net_file(fnv); else if (dbg()) fprintf(stderr, TAG " %s: missing or not MM10's\n", name);
     return d;
 }
 static int files(void)

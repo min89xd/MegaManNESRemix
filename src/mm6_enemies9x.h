@@ -11,12 +11,11 @@
 #define MM6_EN9X_ABASE 0x9800u
 #define MM6_EN9X_TBASE 0xE000u
 
-int mm6_en10x_load(const char *dir);             /* [MM10] its object files (the same format) */
-const char *mm6_en10x_dir(void);                 /* [MM10] the folder they were loaded from, NULL none */
+int mm6_en10x_load(void);                       /* [MM10] its object files (the same format) */
 #define MM6_EN9X_SET10 0x10000u                  /* [MM10] mm6_en9x_part(fnt, MM6_EN9X_SET10 | set): MM10's set */
 void mm6_en9x_forget(void);                     /* before another folder is loaded (mm6_crossover_forget_wii) */
 void mm6_en10x_forget(void);
-int mm6_en9x_load(const char *dir);              /* the folder of wsc_nrm.bin, obj_dat.bin, obj_fnt.bin; 0 = not usable */
+int mm6_en9x_load(void);                        /* wsc_nrm.bin, obj_dat.bin, obj_fnt.bin of the folder opened (mm6_wii_open), and the DLC's; 0 = not usable */
 const uint8_t *mm6_en9x_part(int fnt, unsigned set, uint32_t *len);   /* obj_dat.bin (0) / obj_fnt.bin (1): a sprite set ([MM10] its: | MM6_EN9X_SET10) */
 int mm6_en9x_boss_side(int *floor, int *drawn);              /* a boss at one side of the console's picture, cut there: -1 left, 1 right (0: none); *floor: the line from which the floor goes on to the picture's edges, if it is only in the nametables; *drawn: a boss drawn in the background is in the 8 px the console hides, too */
 int mm6_en9x_mirror(int slot);               /* [MM10] the Mirror Buster: 1 throws the object in that enemy slot back, 0 does not, -1 no word on it */
@@ -29,10 +28,10 @@ int mm6_en10x_vent_picture(int dir, uint8_t c[32][32]);  /* [MM10] its picture i
 int mm6_en9x_build(void);                        /* after mm6x9_build; returns the stages built */
 int mm6_en10x_portrait(int i, uint8_t img[32][32]);      /* [MM10] Enker, Punk, Ballade likewise */
 int mm6_en9x_fake_portrait(uint8_t img[32][32]);         /* Fake Man for the stage select, NES colours; 0 = not there */
-const char *mm6_en9x_special_dir(void);                 /* the folder the DLC's special stage (wsc_sp0.bin, o182.bin, f182.bin) is in, NULL none */
-const char *mm6_en10x_endless_dir(void);                 /* [E10] the folder of MM10's Endless Attack (st11.bin, wsc_ato.bin), NULL none */
-const char *mm6_en10x_special_dir(int i);                /* [MM10] the folder of its special stage i (0-2: st0e, st0f, st10 and their wsc_spN.bin), NULL none */
-const char *mm6_en9x_endless_dir(void);                    /* [E9] the folder of Endless Attack's st0d.bin and wsc_ato.bin, NULL none */
+int mm6_en9x_has_special(void);                         /* the DLC's special stage (wsc_sp0.bin, o182.bin, f182.bin) is there */
+int mm6_en10x_has_endless(void);                         /* [E10] MM10's Endless Attack (wsc_ato.bin) is */
+int mm6_en10x_has_special(int i);                        /* [MM10] its special stage i's files (0-2: wsc_spN.bin and its boss's) are */
+int mm6_en9x_has_endless(void);                          /* [E9] Endless Attack's wsc_ato.bin is */
 int mm6_en9x_modes(void);                        /* bit m: the placements of mode m are loaded (0 normal, 1 Hero, 2 Superhero) */
 void mm6_en9x_set_mode(int mode);                /* whose placements the next build (terrain too) takes */
 int mm6_en9x_ready(int k);

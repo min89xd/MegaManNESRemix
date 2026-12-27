@@ -16,8 +16,7 @@
 # launch, so the app can be moved). The player picks the games in the launcher window (src/mm6_files.c; kept in
 # config.ini). For those not picked it gets a folder to look in, when there is one. ROMs: MM6_ROM_DIR, else the
 # folder an app before 0.97 remembered in Application Support (rom-dir), else Application Support/ROMs, else ~/mm-roms.
-# Mega Man 9 and 10, the player's own unpacked WiiWare files (game/02_0000000d/stNN.bin, all the DLC in dlc/ beside
-# game/): MM6_MM9_DIR / MM6_MM10_DIR, else the remembered folder (mm9-dir, mm10-dir), else a folder "mm9-files" /
+# Mega Man 9 and 10, a folder with the player's own unpacked WiiWare files, the game and all its DLC, in any folders: MM6_MM9_DIR / MM6_MM10_DIR, else the remembered folder (mm9-dir, mm10-dir), else a folder "mm9-files" /
 # "mm10-files" in Application Support, beside the ROMs or in the home folder.
 # Bottles are built for the macOS they were installed on: the minimum macOS written into
 # Info.plist is the highest one any bundled library asks for.
@@ -131,18 +130,12 @@ for d in "$MM6_ROM_DIR" "$(cat "$SUPPORT/rom-dir" 2>/dev/null)" "$SUPPORT/ROMs" 
 done
 [ -n "$ROMS" ] && set -- --mm-rom-dir "$ROMS" "$@"
 
-# Mega Man 9 and 10: a folder holding game/02_0000000d/st01.bin (or its inside).
-wii_dir() {   # the folder to give the game, or nothing
-    if [ -z "$1" ]; then return 1
-    elif [ -f "$1/game/02_0000000d/st01.bin" ]; then printf '%s\n' "$1/game"
-    elif [ -f "$1/02_0000000d/st01.bin" ] || [ -f "$1/st01.bin" ]; then printf '%s\n' "$1"
-    else return 1; fi
-}
+# Mega Man 9 and 10: the first of these folders that is there; the game searches it.
 for n in 10 9; do
     eval "given=\$MM6_MM${n}_DIR"
     found=""
     for d in "$given" "$(cat "$SUPPORT/mm$n-dir" 2>/dev/null)" "$SUPPORT/mm$n-files" "${ROMS:-$SUPPORT}/mm$n-files" "$HOME/mm$n-files"; do
-        found="$(wii_dir "$d")" && break
+        [ -n "$d" ] && [ -d "$d" ] && { found="$d"; break; }
     done
     [ -n "$found" ] && set -- "--mm$n-dir" "$found" "$@"
 done
@@ -218,9 +211,11 @@ $NAME (macOS $MINOS or later, $(uname -m))
 
 Drag the app to Applications and start it. Its window lists the eight games it needs.
 Click Browse beside each one:
-- Mega Man 1 to 6: your own copy of the NES game (USA, .nes).
-- Mega Man 9 and 10: the folder with your own unpacked files (USA, WiiWare). In it are
-  the folder game and, beside it, dlc with all the downloads.
+- Mega Man 1 to 6: your own copy of the NES game (.nes; USA, Virtual Console USA or
+  Legacy Collection).
+- Mega Man 9 and 10: the folder with your own unpacked WiiWare files (USA, Europe or
+  Japan), the game and all its downloads. The game can't read .wad files. How to unpack them:
+  https://github.com/visions85/MegaManNESRemix#mega-man-9-and-10
 When all eight have a check mark, click PLAY. The app remembers your picks.
 No game data is included.
 

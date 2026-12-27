@@ -26,6 +26,7 @@
  * Sprites in play use tiles $99-$9D (the word READY, shown only before a stage starts) and for Eddie $9E (the E-tank's
  * blink): put in at the frame end (after the picture, before the next OAM DMA), taken out when nothing needs them.
  * State: savestate record "mm6.shop"; progress in the save file (version 17). */
+#include "mm6_versions.h"
 #include "mm6_shop.h"
 #include "mm6_net.h"
 #include "mm6_stats.h"
@@ -114,22 +115,11 @@ static uint8_t *s_shp;
 static int s_on;
 static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 static unsigned be16(const uint8_t *p) { return (unsigned)p[0] << 8 | p[1]; }
-int mm6_shop_load(const char *dir)
+int mm6_shop_load(void)
 {
-    char path[1100];
-    if (snprintf(path, sizeof path, "%s/shp.bin", dir) >= (int)sizeof path) return 0;
-    FILE *f = fopen(path, "rb");
-    uint8_t *d = f ? malloc(SHP_SIZE) : NULL;
-    int ok = d && fread(d, 1, SHP_SIZE, f) == SHP_SIZE && fgetc(f) == EOF;
-    if (f) fclose(f);
-    uint32_t h = 2166136261u;
-    for (int i = 0; ok && i < SHP_SIZE; ++i) h = (h ^ d[i]) * 16777619u;
-    if (!ok || h != SHP_FNV) {
-        free(d);
-        fprintf(stderr, "[shop] %s is missing or not Mega Man 9 (USA, WiiWare)'s: no item shop\n", path);
-        return 0;
-    }
-    mm6_net_file(h);
+    uint8_t *d = mm6_wii_file(9, SHP_SIZE, SHP_FNV, NULL);
+    if (!d) { fprintf(stderr, "[shop] Mega Man 9's shp.bin was not found, or is changed: no item shop\n"); return 0; }
+    mm6_net_file(SHP_FNV);
     free(s_shp);
     s_shp = d;
     return 1;

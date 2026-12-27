@@ -9,6 +9,7 @@
  * Host: mm6_scene2.c's hooks at 3B:BB4C and 3E:C5F6 (its head comment has the mechanism). The picture is MM9's, 256x224 in
  * its own colours, painted over the presented picture by mm6_view.c as the MM9 portraits are; MM6's screen below is off.
  * It follows from the state alone. State: savestate record "mm6.scene9". */
+#include "mm6_versions.h"
 #include "mm6_scene9.h"
 #include "mm6_net.h"
 #include "mm6_scene9_int.h"
@@ -71,19 +72,14 @@ static uint32_t s_sel_len;
 static int s_loaded;
 static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 static unsigned be16(const uint8_t *p) { return (unsigned)(p[0] << 8 | p[1]); }
-static uint32_t fnv(const uint8_t *p, size_t n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *p++) * 16777619u; return h; }
 
-int mm6_scene9_load(const char *dir)
+int mm6_scene9_load(void)
 {
     uint8_t *d[F9_FILES] = {0};
     int ok = 1;
     for (int i = 0; i < F9_FILES; ++i) {                             /* exactly the files known: no other checks of them are needed */
-        char path[1100];
-        FILE *f = snprintf(path, sizeof path, "%s/%s", dir, k_file[i].name) < (int)sizeof path ? fopen(path, "rb") : NULL;
-        d[i] = f ? malloc(k_file[i].size) : NULL;
-        int good = d[i] && fread(d[i], 1, k_file[i].size, f) == k_file[i].size && fgetc(f) == EOF && fnv(d[i], k_file[i].size) == k_file[i].fnv;
-        if (f) fclose(f);
-        if (!good) { fprintf(stderr, "[scene9] %s is missing or not Mega Man 9 (USA, WiiWare)'s: no castle map, no ending\n", path); ok = 0; break; }
+        d[i] = mm6_wii_file(9, k_file[i].size, k_file[i].fnv, NULL);
+        if (!d[i]) { fprintf(stderr, "[scene9] Mega Man 9's %s was not found, or is changed: no castle map, no ending\n", k_file[i].name); ok = 0; break; }
     }
     for (int i = 0; i < F9_FILES; ++i) {
         if (!ok) { free(d[i]); continue; }
@@ -93,13 +89,9 @@ int mm6_scene9_load(const char *dir)
     }
     {                                                                /* [SL] st_sel00.bin, MM9's stage select (mm6_sellook9.c): on its own */
         enum { SEL_SIZE = 6172 };
-        char path[1100];
-        FILE *f = snprintf(path, sizeof path, "%s/st_sel00.bin", dir) < (int)sizeof path ? fopen(path, "rb") : NULL;
-        uint8_t *b = f ? malloc(SEL_SIZE) : NULL;
-        const int good = b && fread(b, 1, SEL_SIZE, f) == SEL_SIZE && fgetc(f) == EOF && fnv(b, SEL_SIZE) == 0x73370089u;
-        if (f) fclose(f);
-        if (good) { mm6_net_file(0x73370089u); free(s_sel); s_sel = b; s_sel_len = SEL_SIZE; }
-        else { free(b); fprintf(stderr, "[scene9] %s is missing or not Mega Man 9 (USA, WiiWare)'s: MM9's select page keeps MM6's frame\n", path); }
+        uint8_t *b = mm6_wii_file(9, SEL_SIZE, 0x73370089u, NULL);
+        if (b) { mm6_net_file(0x73370089u); free(s_sel); s_sel = b; s_sel_len = SEL_SIZE; }
+        else fprintf(stderr, "[scene9] Mega Man 9's st_sel00.bin was not found, or is changed: its select page keeps MM6's frame\n");
     }
     s_loaded |= ok;
     return ok;

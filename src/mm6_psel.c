@@ -9,6 +9,7 @@
  * more than one, and after OK the picture stays black until MM6's stage select begins, over the title's last frames.
  *
  * Painted through mm6_scene9.c (its picture and drawing). State: savestate record "mm6.psel". */
+#include "mm6_versions.h"
 #include "mm6_psel.h"
 #include "mm6_bass.h"
 #include "mm6_char.h"
@@ -41,21 +42,11 @@ static struct {
 enum { SS_VERSION = 1 };
 static uint8_t *s_file;
 
-void mm6_psel_load(const char *dir)
+void mm6_psel_load(void)
 {
-    char path[1100];
-    FILE *f = snprintf(path, sizeof path, "%s/game_lv_en.bin", dir) < (int)sizeof path ? fopen(path, "rb") : NULL;
-    uint8_t *d = f ? malloc(FILE_SIZE) : NULL;
-    int ok = d && fread(d, 1, FILE_SIZE, f) == FILE_SIZE && fgetc(f) == EOF;
-    uint32_t h = 2166136261u;
-    if (f) fclose(f);
-    for (int i = 0; ok && i < FILE_SIZE; ++i) h = (h ^ d[i]) * 16777619u;
-    if (!ok || h != 0x867EB6D9u) {
-        free(d);
-        fprintf(stderr, "[psel] %s is missing or not Mega Man 10 (USA, WiiWare)'s: a plain list of the players\n", path);
-        return;
-    }
-    mm6_net_file(h);
+    uint8_t *d = mm6_wii_file(10, FILE_SIZE, 0x867EB6D9u, NULL);
+    if (!d) { fprintf(stderr, "[psel] Mega Man 10's game_lv_en.bin was not found, or is changed: a plain list of the players\n"); return; }
+    mm6_net_file(0x867EB6D9u);
     mm6_s9_put_file(F10_PLAYER, d);
     free(s_file);
     s_file = d;

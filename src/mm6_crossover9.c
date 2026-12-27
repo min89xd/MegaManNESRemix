@@ -27,6 +27,7 @@
  * that no page, and no two pages that can be on screen together, need two palettes in one row; mm6x9_frame loads
  * the rows of the page the camera is on, and leaves a row the page does not use as it is: the page left behind is
  * still in view while a room change scrolls. */
+#include "mm6_versions.h"
 #include "mm6_crossover9.h"
 #include "mm6_net.h"
 #include "mm6_music10.h"   /* [MM10] */
@@ -378,20 +379,15 @@ static uint32_t fnv(const uint8_t *p, size_t n)
 }
 
 /* ---- the files ------------------------------------------------------------ */
-static uint8_t s_seen[2];                                /* MM9, MM10: a stage file was there, good or not */
-static int load_stage(int s, const char *path)
+static int load_stage(int s, const char *name)
 {
-    FILE *f = fopen(path, "rb");
-    if (!f) return 0;
-    s_seen[s >= MM10] = 1;
-    long n = fseek(f, 0, SEEK_END) ? -1 : ftell(f);
-    uint8_t *d = n > 0 && n < 0x100000 ? malloc((size_t)n) : NULL;
-    int ok = d && !fseek(f, 0, SEEK_SET) && fread(d, 1, (size_t)n, f) == (size_t)n && fnv(d, (size_t)n) == k_route[s].fnv;
-    fclose(f);
-    if (!ok) { free(d); fprintf(stderr, "[crossover] %s is not Mega Man %d (USA, WiiWare)'s stage file\n", path, s >= MM10 ? 10 : 9); return 0; }
+    const int game = s >= MM10 ? 10 : 9;
+    uint32_t n = 0;
+    uint8_t *d = mm6_wii_file(game, 0, k_route[s].fnv, &n);
+    if (!d) { fprintf(stderr, "[crossover] Mega Man %d's stage file %s was not found, or is changed\n", game, name); return 0; }
     mm6_net_file(k_route[s].fnv);
     free(s_file[s]);
-    s_file[s] = d; s_size[s] = (uint32_t)n;
+    s_file[s] = d; s_size[s] = n;
     return 1;
 }
 static uint8_t s_whole9, s_whole10, s_given9, s_given10;   /* every file of the game itself was good; a folder was named */
@@ -412,7 +408,6 @@ int mm6_crossover_wii_dlc(int game, int i, const char **name)
     if (game == 10) return s_file[i ? MM10 + SPEC10 + i - 1 : END10] != NULL;
     return i < 2 ? mm6_en9x_modes() >> (i + 1) & 1 : s_file[i == 2 ? END9 : SPECIAL] != NULL;
 }
-int mm6_crossover_part_wii(int game) { return s_seen[game == 10]; }
 /* As before any folder was named: the next one answers for itself (mm6_files.c, before the first power-on; the parts that replace
  * their files as a whole keep the old ones until then: they are the same, or the game is not complete) */
 void mm6_crossover_forget_wii(int game)
@@ -424,68 +419,58 @@ void mm6_crossover_forget_wii(int game)
         s_file[s] = NULL; s_size[s] = 0;
     }
     if (game == 10) { s_whole10 = s_given10 = 0; mm6_en10x_forget(); } else { s_whole9 = s_given9 = 0; mm6_en9x_forget(); }
-    s_seen[game == 10] = 0;
+    mm6_wii_close(game);
 }
+/* a folder with the player's own Mega Man 9 (WiiWare, any region), unpacked: mm6_versions.c finds the files in it. 1: some stage is there */
+static void stage_name(char out[16], int s) { snprintf(out, 16, "st%02x.bin", s + 1); }
 int mm6_crossover_set_mm9_dir(const char *dir)
 {
-    static const char *const sub[] = {"", "/02_0000000d", "/game/02_0000000d"};
     int any = 0, all = 1, parts = 0;
+    char name[16];
     s_given9 = 1;
+    mm6_wii_open(9, dir);
     for (int s = 0; s < NST; ++s) {
         if (!k_route[s].pages || s >= SPECIAL) continue;
-        for (unsigned i = 0; i < sizeof sub / sizeof sub[0]; ++i) {
-            char path[1024];
-            if (snprintf(path, sizeof path, "%s%s/st%02x.bin", dir, sub[i], s + 1) < (int)sizeof path && load_stage(s, path)) {
-                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path && mm6_en9x_load(path)) parts = !!mm6_shop_load(path) & !!mm6_intro9_load(path) & !!mm6_scene9_load(path) & !!mm6_music9_load(path);
-                any = 1;
-                break;
-            }
-        }
+        stage_name(name, s);
+        if (load_stage(s, name)) {
+            if (!any && mm6_en9x_load()) parts = !!mm6_shop_load() & !!mm6_intro9_load() & !!mm6_scene9_load() & !!mm6_music9_load();
+            any = 1;
+        } else if (!any) break;                          /* (not the game at all) */
         all &= s_file[s] != NULL;
     }
-    s_whole9 |= all && parts;
+    s_whole9 |= any && all && parts;
     if (!any) fprintf(stderr, "[crossover] no usable Mega Man 9 stage files in %s\n", dir);
-    else if (mm6_en9x_special_dir()) {                   /* the DLC's special stage, beside its objects */
-        char path[1200];
-        if (snprintf(path, sizeof path, "%s/st0e.bin", mm6_en9x_special_dir()) < (int)sizeof path) load_stage(SPECIAL, path);
-    }
-    if (any && mm6_en9x_endless_dir()) {                 /* [E9] Endless Attack: one file for all its stages */
-        char path[1200];
+    if (any && mm6_en9x_has_special()) load_stage(SPECIAL, "st0e.bin");   /* the DLC's special stage */
+    if (any && mm6_en9x_has_endless()) {                 /* [E9] Endless Attack: one file for all its stages */
         end_routes(END9, k_end9, 0xa9e99be5u);
-        if (snprintf(path, sizeof path, "%s/st0d.bin", mm6_en9x_endless_dir()) < (int)sizeof path && load_stage(END9, path))
+        if (load_stage(END9, "st0d.bin"))
             for (int s = END9 + 1; s < END9 + MM6X_END9_STAGES; ++s) { s_file[s] = s_file[END9]; s_size[s] = s_size[END9]; }
     }
     return any;
 }
-/* [MM10] --mm10-dir DIR: the player's own unpacked MM10 (WiiWare, USA): stNN.bin as MM9's, checked by FNV */
+/* [MM10] --mm10-dir DIR: the player's own unpacked MM10 (WiiWare, any region), as MM9's */
 int mm6_crossover_set_mm10_dir(const char *dir)
 {
-    static const char *const sub[] = {"", "/02_0000000d", "/game/02_0000000d"};
     int any = 0, all = 1, parts = 0;
+    char name[16];
     s_given10 = 1;
+    mm6_wii_open(10, dir);
     for (int s = MM10; s < NST; ++s) {
         if (!k_route[s].pages || s >= MM10 + SPEC10) continue;
-        for (unsigned i = 0; i < sizeof sub / sizeof sub[0]; ++i) {
-            char path[1024];
-            if (snprintf(path, sizeof path, "%s%s/st%02x.bin", dir, sub[i], s - MM10 + 1) < (int)sizeof path && load_stage(s, path)) {
-                if (!any && snprintf(path, sizeof path, "%s%s", dir, sub[i]) < (int)sizeof path && mm6_en10x_load(path)) parts = !!mm6_music10_load(path) & !!mm6_intro10_load(path) & !!mm6_scene10_load(path);   /* its objects, its sounds, its boss screen, its castle map and ending */
-                any = 1;
-                break;
-            }
-        }
+        stage_name(name, s - MM10);
+        if (load_stage(s, name)) {
+            if (!any && mm6_en10x_load()) parts = !!mm6_music10_load() & !!mm6_intro10_load() & !!mm6_scene10_load();   /* its objects, its sounds, its boss screen, its castle map and ending */
+            any = 1;
+        } else if (!any) break;
         all &= s_file[s] != NULL;
     }
-    s_whole10 |= all && parts;
+    s_whole10 |= any && all && parts;
     if (!any) fprintf(stderr, "[crossover] no usable Mega Man 10 stage files in %s\n", dir);
-    for (int i = 0; any && i < MM6X_SPEC10_STAGES; ++i) {   /* the DLC's special stages, each beside its placements */
-        char path[1200];
-        const char *at = mm6_en10x_special_dir(i);
-        if (at && snprintf(path, sizeof path, "%s/st%02x.bin", at, 14 + i) < (int)sizeof path) load_stage(MM10 + SPEC10 + i, path);
-    }
-    if (any && mm6_en10x_endless_dir()) {                /* [E10] */
-        char path[1200];
+    for (int i = 0; any && i < MM6X_SPEC10_STAGES; ++i)  /* the DLC's special stages, each with its placements */
+        if (mm6_en10x_has_special(i)) { stage_name(name, 13 + i); load_stage(MM10 + SPEC10 + i, name); }
+    if (any && mm6_en10x_has_endless()) {                /* [E10] */
         end_routes(END10, k_end10, 0x75ff2b67u);
-        if (snprintf(path, sizeof path, "%s/st11.bin", mm6_en10x_endless_dir()) < (int)sizeof path && load_stage(END10, path))
+        if (load_stage(END10, "st11.bin"))
             for (int s = END10 + 1; s < END10 + MM6X_END10_STAGES; ++s) { s_file[s] = s_file[END10]; s_size[s] = s_size[END10]; }
     }
     return any;
