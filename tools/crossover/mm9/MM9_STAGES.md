@@ -430,6 +430,15 @@ Page 9 of `src/mm6_select.c`, between MM6's page and the rematch room's; there o
 
 - Screws: small 2, large 20, at most 999. Placed ones as in MM9; in **every** stage a kill that MM6 leaves without an item
   drops a small one in 24 of 224 (MM9's 24/256 of all kills; MM6's own drop rates stay).
+- **Every enemy can drop one (user, 2026-12-26: at the same rate).** Deaths without that roll have one of 24 in 256 of their own,
+  for a screw only: MM6's big explosions (`big_kill` in `mm6_shop.c`), and in the converted games `en_screw()` at the end of the
+  death: MM3's Bolton, Penpen Maker, Big Snakey and Tama; MM4's two lights-out enemies, hive, pillar, Escaroo and whale; MM5's
+  drill and Octoper, and all that Gravity Hold throws up; MM9's chicks, dragon, stone head and the flower on the wheel; MM10's Fort, Goal, fire birds
+  and Bulb. MM1's enemies keep MM1's own roll (a screw in about 7 of 100).
+  Without one: bosses, shots and parts, what cannot be hurt, enemies that blow themselves up, MM5's shots washed away by Water Wave
+  or Star Crash. In co-op there are no screws.
+  A screw that finds every object slot taken waits up to 60 frames for one (`s_due`); where he could not get at it (spikes, the way
+  down that opens) it is put beside the place.
 - Shop: **B on the stage select**. Ten items at MM9's prices, and a W-tank (30 screws; user, 2026-12-21) in two rows (they scroll; the later items, prices and the pause menu: `../PAUSE_MENU.md`). Bought things are saved at once (save version 17).
 - Eddie call and guard power up: the pause menu's items pane or tank box (Left / Right, shown when owned), or the Use-tank button in play. Beat
   call and shock guard work by themselves (pit; spikes). The costume changes Roll in the shop; the hairstyle changes Mega Man everywhere (below).

@@ -121,7 +121,7 @@ static void bolton(Obj *o)
         if (dx > 0) { o->x += 0x66; o->right = 1; }
         else if (dx < 0) { o->x -= 0x66; o->right = 0; }
         if (dy > 0) o->y += 0x66; else if (dy < 0) o->y -= 0x66;
-        if (en_take_hits(o) == 2) o->fate = 5;           /* $71, routine $00: no item drop */
+        if (en_take_hits(o) == 2) { o->fate = 5; en_screw(px(o->x), px(o->y)); }   /* $71, routine $00: no item drop */
         return;
     }
     }
@@ -293,7 +293,7 @@ static void tama_a(Obj *o)
         int j = en_spawn(o->stage, o->kd->type, px(o->x) + dx[i], px(o->y) + dy[i], 0);
         if (j >= 0) W(O_PHASE + j, TAMA_DYING + 1);
         bg_pal3(pal[i][0], pal[i][1], pal[i][2]);
-        if (++o->aux >= 4) { o->fate = 2; return; }
+        if (++o->aux >= 4) { o->fate = 2; en_screw(px(o->x), px(o->y)); return; }
         o->timer = 10;
         return;
     }

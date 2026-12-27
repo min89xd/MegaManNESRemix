@@ -404,6 +404,7 @@ static void ai_piero(Obj *o)
         child(o, cam + 40, 228, 0, PI_BOOM);
         mm6_crossover_switch_group(o->stage, M9_SW_HATCH);
         o->fate = 2;
+        en_screw(px(o->x), px(o->y));
         return;
     }
     if (!++m[PR_LO]) ++m[PR_HI];

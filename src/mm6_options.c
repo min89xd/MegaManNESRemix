@@ -116,15 +116,19 @@ static const Row k_rows[] = {
     {G "L/R WEAPONS", 0, MOD, "mega-man-6-usa.enhancement.weapons", "weapons", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
     {G "NO FLICKER", 0, MOD, "mega-man-6-usa.enhancement.noflicker", "noflicker", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
     {G "LESS SLOWDOWN", 0, MOD, "mega-man-6-usa.enhancement.slowdown", "slowdown", NULL, 2, 0, {"0", "1"}, {"OFF", "ON"}},
+#ifndef __ANDROID__   /* (always the whole screen) */
     {V "SCREEN", 0, CYC_MOD_VIDEO_FULLSCREEN, NULL, NULL, NULL, 3, 0, {0}, {"WINDOW", "FULLSCREEN", "EXCLUSIVE"}},
     {V "WINDOW SIZE", 1, CYC_MOD_VIDEO_WINDOW_SCALE, NULL, NULL, NULL, 8, 2, {0},
      {"1X", "2X", "3X", "4X", "5X", "6X", "7X", "8X"}},
+#endif
     {V "INTEGER SCALE", 0, CYC_MOD_VIDEO_INTEGER_SCALE, NULL, NULL, NULL, 2, 1, {0}, {"OFF", "ON"}},
     {V "FILTER", 0, CYC_MOD_VIDEO_FILTER, NULL, NULL, NULL, 3, 0, {0}, {"NEAREST", "SMOOTH", "SHARP"}},
+#ifndef __ANDROID__   /* (the engine has the shaders on computers only) */
     /* value = the bundled preset's file (assets/shaders/, CMakeLists.txt); index count = CUSTOM */
     {V "CRT SHADER", 0, VIDEO_SHADER, NULL, NULL, NULL, 6, 0,
      {"", "CRT_Classic.glsl", "CRT_Curved.glsl", "CRT_Consumer_TV.glsl", "CRT_PVM.glsl", "Scanlines.glsl", NULL},
      {"OFF", "CLASSIC", "CURVED", "CONSUMER TV", "PVM", "SCANLINES", "CUSTOM"}},
+#endif
     {V "VSYNC", 0, CYC_MOD_VIDEO_VSYNC, NULL, NULL, NULL, 2, 1, {0}, {"OFF", "ON"}},
     {V "CROP LEFT 8 PX", 0, CYC_MOD_VIDEO_CROP_LEFT, NULL, NULL, NULL, 2, 0, {0}, {"OFF", "ON"}},
     {V "WIDESCREEN", 0, MOD, CYC_WIDESCREEN_PACKAGE, CYC_WIDESCREEN_FEATURE, NULL, 2, 1, {"0", "1"}, {"OFF", "ON"}},

@@ -298,7 +298,7 @@ static void ai_goal10(Obj *o)
         W(SHAKE_Y, 0);
         goal_open(o->stage, page);
         if (page == 5) { mini_boom(o, page * 256 + 48, 224); mini_boom(o, page * 256 + 80, 216); } else { mini_boom(o, page * 256 + 236, 176); mini_boom(o, page * 256 + 244, 196); }
-        o->fate = 2;
+        o->fate = 2; en_screw(page * 256 + 128, 128);
         return;
     }
     o->hidden = 0;
@@ -377,6 +377,7 @@ static void fbird_part(Obj *o)
         harmless(o); en_hold(o, 0); o->hidden = o->timer & 1;
         if (++o->timer < 16) return;
         o->fate = 5; SFX10(SE10_EXPLOSION, SE9_EXPLOSION, 0x27);
+        en_screw(px(o->x), px(o->y));
         return;
     }
     if (o->phase == BF_IN && !o->timer) { o->hp = o->kd->hp; o->vy = high ? 0x360 : 0x640; }
@@ -781,7 +782,7 @@ static void ai_bulb10(Obj *o)
         bulb_clear(mm6x_x9_stage(o->stage), page);
         bulb_open(o->stage);
         mini_boom(o, x0 + 112, 216); mini_boom(o, x0 + 144, 220);
-        o->fate = 2;
+        o->fate = 2; en_screw(x0 + 80, 128);              /* (beside the way down) */
         return;
     }
     }

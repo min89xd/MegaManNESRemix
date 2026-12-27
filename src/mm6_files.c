@@ -24,6 +24,9 @@
 #ifdef CYC_WITH_RECOMP_UI
 #include "recomp_launcher.h"
 #endif
+#ifdef __ANDROID__
+#include "mm6_android.h"
+#endif
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
@@ -301,9 +304,8 @@ static int row_get(void *ctx, int row, RecompLauncherCGameFile *out)
     snprintf(out->path, sizeof out->path, "%s", path);
     return 0;
 }
-static int row_choose(void *ctx, int row, const char *path, char *error, size_t cap)
+static int choose(int row, const char *path, char *error, size_t cap)
 {
-    (void)ctx;
     if (strlen(path) >= PATH_CAP || strpbrk(path, "\r\n")) { snprintf(error, cap, "The path of this file is too long to be remembered."); return 1; }
     if (row < NES) {
         size_t n;
@@ -339,12 +341,40 @@ static int row_choose(void *ctx, int row, const char *path, char *error, size_t 
             return 1;
         }
     }
+#ifdef __ANDROID__
+    /* The picker made a copy, for this look only: the right game moves to its place in the app's folder. */
+    static char kept[PATH_CAP];
+    char name[64];                                      /* (its own name could be another game's too) */
+    snprintf(name, sizeof name, "%s.nes", k_row[row].label);
+    if (!mm6_android_keep(path, row < NES ? "roms" : row == WII9 ? "mm9" : "mm10", row < NES ? name : NULL, kept, sizeof kept) ||
+        !(row < NES ? use_rom(row, kept) : use_folder(row, kept))) {
+        snprintf(error, cap, "The game could not be copied. Is the storage full?");
+        s_row[row].ok = 0;
+        return 1;
+    }
+    path = kept;
+#endif
     snprintf(s_row[row].pick, sizeof s_row[row].pick, "%s", path);
     s_row[row].refused = 0;
     return 0;
 }
+static int row_choose(void *ctx, int row, const char *path, char *error, size_t cap)
+{
+    (void)ctx;
+    int refused = choose(row, path, error, cap);
+#ifdef __ANDROID__
+    mm6_android_clean();
+#endif
+    return refused;
+}
 static const char *rows_locked(void *ctx) { (void)ctx; return s_running ? "To change the games, quit and start again." : NULL; }
 static const char *const k_nes[] = {"*.nes", "*.NES"};
 const RecompLauncherCGameFiles mm6_files_list = {.heading = "GAMES", .count = ROWS, .patterns = k_nes, .pattern_count = 2, .filter_description = "NES game",
-    .get = row_get, .choose = row_choose, .locked = rows_locked, .hint = "Pick each game, or put them in the folders roms, mm9 and mm10."};
+    .get = row_get, .choose = row_choose, .locked = rows_locked, .hint =
+#ifdef __ANDROID__
+    "Pick each game. The app keeps its own copy."
+#else
+    "Pick each game, or put them in the folders roms, mm9 and mm10."
+#endif
+    };
 #endif

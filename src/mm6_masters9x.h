@@ -1032,7 +1032,7 @@ static void ai_dragon(Obj *o)
     const int L = CAM_X & ~255, y0 = 136 - 3;
     if (o->phase == DRG_DEAD) {
         harmless(o); o->y += 0x40; en_hold(o, 2);
-        if (++o->timer >= 70) { SFX9(SE9_EXPLOSION, 0x27); o->fate = 3; }
+        if (++o->timer >= 70) { SFX9(SE9_EXPLOSION, 0x27); o->fate = 3; const int x = px(o->x) - L; en_screw(L + (x < 32 ? 32 : x > 224 ? 224 : x), px(o->y)); }
         return;
     }
     if (o->phase <= DRG_WAIT) {                               /* MM9: black, then its colours come up */
@@ -1091,7 +1091,7 @@ static void ai_stone(Obj *o)
     uint8_t *m = sram();
     if (o->phase == ST_INIT) { o->hp = 15; o->y = up * 256; o->x = (L + 32 * (rnd(o) % 7 + 1)) * 256; o->phase = ST_SHAKE; o->timer = t = 0; }
     box(o, 1, 4, 32, 32);
-    if (en_take_hits(o) == 2) { W(SHAKE_Y, 0); no_input(1); o->fate = 3; return; }
+    if (en_take_hits(o) == 2) { W(SHAKE_Y, 0); no_input(1); o->fate = 3; const int x = px(o->x) - L; en_screw(L + (x < 40 ? 40 : x > 216 ? 216 : x), px(o->y) < 72 ? 72 : px(o->y)); return; }
     switch (o->phase) {
     case ST_SHAKE:
         o->hidden = 1; en_hold(o, 0);
