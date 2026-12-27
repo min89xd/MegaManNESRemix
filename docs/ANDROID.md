@@ -1,5 +1,7 @@
 # The Android version
 
+![Elec Man's stage with the touch controls](images/android.png)
+
 ## Playing
 
 You need Android 8 or newer on a 64-bit phone or tablet, about 300 MB of free space, and the same game files as on a computer.
