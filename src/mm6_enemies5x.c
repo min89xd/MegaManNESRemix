@@ -40,11 +40,8 @@ static struct {
     uint8_t ok;
 } s_st[NST];
 
-/* ---- per-worker registration (weak defaults: not mine / none) ---- */
-#define WEAK_KIND(w) __attribute__((weak)) int en5x_##w##_kind(int k, int type, En5xAnim *x, int cap) { (void)k; (void)type; (void)x; (void)cap; return -1; }
-#define WEAK_TYPES(w) __attribute__((weak)) int en5x_##w##_types(int k, En5xType *o, int cap) { (void)k; (void)o; (void)cap; return 0; }
-WEAK_KIND(d5a) WEAK_KIND(d5b) WEAK_KIND(w5a) WEAK_KIND(w5b) WEAK_KIND(h5) WEAK_KIND(e5)
-WEAK_TYPES(d5a) WEAK_TYPES(d5b) WEAK_TYPES(w5a) WEAK_TYPES(w5b) WEAK_TYPES(h5)
+/* ---- per-worker registration: mm6_enemies5x.h ----
+ * (No weak defaults: MinGW points a table's entry for one before the real function, and the Windows game had no castle enemies.) */
 static int ask_kind(int k, int type, En5xAnim *x, int cap)      /* -1 = nobody's */
 {
     static int (*const k_w[])(int, int, En5xAnim *, int) = {en5x_d5a_kind, en5x_d5b_kind, en5x_w5a_kind,
@@ -57,8 +54,7 @@ static int ask_kind(int k, int type, En5xAnim *x, int cap)      /* -1 = nobody's
 }
 static int ask_types(int k, En5xType *o, int cap)
 {
-    static int (*const k_w[])(int, En5xType *, int) = {en5x_d5a_types, en5x_d5b_types, en5x_w5a_types,
-                                                         en5x_w5b_types, en5x_h5_types};
+    static int (*const k_w[])(int, En5xType *, int) = {en5x_d5b_types, en5x_w5b_types};
     int n = 0;
     for (unsigned i = 0; i < sizeof k_w / sizeof k_w[0] && n < cap; ++i) {
         int m = k_w[i](k, o + n, cap - n);

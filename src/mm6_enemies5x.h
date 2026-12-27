@@ -48,11 +48,8 @@ int en5x_w5a_kind(int k, int type, En5xAnim *extra, int cap);   /* [W5a] Big Pet
 int en5x_w5b_kind(int k, int type, En5xAnim *extra, int cap);   /* [W5b] Wily Press, Wily Machine 5, the capsule */
 int en5x_h5_kind(int k, int type, En5xAnim *extra, int cap);    /* [H5] Wily 3's pads / shells / return pad, DM1 / DM3 set pieces */
 int en5x_e5_kind(int k, int type, En5xAnim *extra, int cap);    /* [E5] (later) the castles' ordinary enemies */
-int en5x_d5a_types(int k, En5xType *out, int cap);
 int en5x_d5b_types(int k, En5xType *out, int cap);
-int en5x_w5a_types(int k, En5xType *out, int cap);
 int en5x_w5b_types(int k, En5xType *out, int cap);
-int en5x_h5_types(int k, En5xType *out, int cap);
 
 /* ---- built data (mm6_enemies.c) ---- */
 int mm6_en5x_build(const uint8_t *mm5);          /* PRG + CHR, no header (mm6_crossover_mm5()); returns the stages built */
