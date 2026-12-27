@@ -479,6 +479,7 @@ static unsigned mixed(const uint8_t *t, unsigned c, const uint8_t row[4], int r)
     if (r == 1) return !skin || c < 9 || c == 12 || (c > 12 && body) ? 0 : c > 12 ? c - 12 : c - 8;
     return r != (row[3] & 3) || (skin && !body) || c < 9 || c == 12 || (c < 13 && skin) ? 0 : c > 12 ? c - 12 : c - 8;
 }
+static int16_t s_chr_first[4096], s_chr_next[MAXC];        /* the tiles of s_chr by their hash, -1 = no more (add_tile only; mm6_en9x_build empties it) */
 static int add_tile(const uint8_t *t, const uint8_t row[4], int r)
 {
     uint8_t b[16];
@@ -497,9 +498,13 @@ static int add_tile(const uint8_t *t, const uint8_t row[4], int r)
         b[y] = (uint8_t)lo; b[y + 8] = (uint8_t)hi;
     }
     if (!any) return -1;
-    for (unsigned i = 0; i < s_nc; ++i) if (!memcmp(s_chr + i * 16, b, 16)) return (int)i;
+    uint32_t h = 2166136261u;
+    for (int i = 0; i < 16; ++i) h = (h ^ b[i]) * 16777619u;
+    h = (h ^ h >> 15) & 4095;
+    for (int i = s_chr_first[h]; i >= 0; i = s_chr_next[i]) if (!memcmp(s_chr + i * 16, b, 16)) return i;
     if (s_nc == MAXC) return -2;
     memcpy(s_chr + s_nc * 16, b, 16);
+    s_chr_next[s_nc] = s_chr_first[h]; s_chr_first[h] = (int16_t)s_nc;
     return (int)s_nc++;
 }
 
@@ -894,7 +899,13 @@ static int make_master(int s, int t)
         if (twin && i >= 9) for (int y = 0; y < EB_H; ++y) for (int x = 0; x < EB_W; ++x) if (raw[y][x] != 12) raw[y][x] = 0;   /* (of its eye only the red) */
         s_up = EB_Y;
         if (!ok) return 0;
-        for (int way = 0; way < 27; ++way) {             /* black's, white's and the third colour's row */
+        /* what was best for this picture in another of the three modes: the search is most of the loading time */
+        static struct { uint64_t raw; int8_t way, gy[4]; } known[sizeof k_master / sizeof k_master[0]][40];
+        uint64_t h = 14695981039346656037ull;
+        for (int y = 0; y < EB_H; ++y) for (int x = 0; x < EB_W; ++x) h = (h ^ raw[y][x]) * 1099511628211ull;
+        const int again = known[b][i].raw == h ? known[b][i].way : -1;
+        int won = 0;
+        for (int way = again < 0 ? 0 : again; way < (again < 0 ? 27 : again + 1); ++way) {   /* black's, white's and the third colour's row */
             int r[3] = {way % 3 + 1, way / 3 % 3 + 1, way / 9 + 1}, n = 0, g0[4] = {0};
             if (!k_master[b].white[r[1]] || (r[0] == 2 && (k_master[b].to[11] == 0x21 || k_master[b].row2[0] >= 16))) continue;   /* (row 2 without black: the stone head, Solar Man) */
             if (k_master[b].other[2] ? !k_master[b].other[r[2]] : r[2] > 1) continue;
@@ -904,7 +915,8 @@ static int make_master(int s, int t)
                     if (to >= F_BLACK) { int f = to - F_BLACK; to = r[f] << 4 | (f == 0 ? 1 : f == 1 ? k_master[b].white[r[1]] : k_master[b].other[r[2]]); }
                     c[y][x] = (uint8_t)(to ? 4 * (to >> 4) + (to & 15) : 0);
                 }
-            for (int g = 1; g < 4; ++g) {
+            if (again >= 0) { for (int g = 0; g < 4; ++g) gy[g] = known[b][i].gy[g]; memcpy(best_c, c, sizeof c); won = way; break; }
+            for (int g = 1; g < 4 && n < least; ++g) {   /* (no better than the best: the rest does not matter) */
                 int few = 1 << 30;
                 for (int a = 0; a < 8; ++a) {
                     int line[EB_H + 16] = {0}, n2 = con_row_sprites(c, g, a, line);
@@ -912,8 +924,10 @@ static int make_master(int s, int t)
                 }
                 n += few;
             }
-            if (n < least) { least = n; memcpy(gy, g0, sizeof gy); memcpy(best_c, c, sizeof c); }
+            if (n < least) { least = n; won = way; memcpy(gy, g0, sizeof gy); memcpy(best_c, c, sizeof c); }
         }
+        known[b][i].raw = h; known[b][i].way = (int8_t)won;
+        for (int g = 0; g < 4; ++g) known[b][i].gy[g] = (int8_t)gy[g];
         const int dy = k_master[b].up + (i >= 32 || k_type[t].free >> i & 1 ? 0 : k_type[t].cy);
         for (int g = 1; g < 4; ++g)
             for (int ty = -gy[g]; ty < EB_H; ty += 8)
@@ -1432,6 +1446,7 @@ int mm6_en9x_build(void)
         return n;
     }
     s_nk = s_nf = s_ns = s_na = s_nt = s_nc = 0;
+    memset(s_chr_first, 0xFF, sizeof s_chr_first);
     for (int s = 0; s < NST; ++s) {
         s_st[s].ok = 0;
         uint8_t *const *fs = is10(s) ? s_file10 : s_file;   /* [MM10] */
