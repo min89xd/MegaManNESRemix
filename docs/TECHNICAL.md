@@ -73,6 +73,8 @@ No screen is 256 pixels wide with black bars: titles, stories, the select, the s
 
 The way from one room into the next takes half the time it did in Mega Man 6, 64 frames (60 up or down) instead of 128 (120): `src/mm6_scroll.c` has the game's own loops move 4 pixels a frame. This is play, not drawing: it holds in 4:3 too, both players of a match need the same version, and an input route recorded before it runs ahead after the first change of rooms.
 
+Two costs are kept down on purpose. A picture looks up each stage tile once (`picture_tile` in `src/mm6_world.c`): the eight reads of a tile go through the mods' redirects, and asking again on every line took 5 to 15 ms a picture. The checksum of the expanded cartridge (14.8 MB), which every save state holds, is worked out once (`src/mm6_prghash.c`): the engine did it for each rewind snapshot, every fourth frame, 20 to 30 ms. Code that writes to the cartridge while the game runs has to reset it there.
+
 ```text
 MegaManNESRemix.exe "/path/to/Mega Man 6 (USA).nes" --wide on --aspect fit --no-flicker on
 ```

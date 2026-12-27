@@ -79,6 +79,13 @@ nesrecomp_add_cycle_game(MegaManNESRemix ROM "${NESRECOMP_ROM}"
 include("${NESRECOMP_ROOT}/content/megaman/megaman.cmake")
 nesrecomp_megaman_content(MegaManNESRemix PROTOMAN_ATLAS)
 target_include_directories(MegaManNESRemix PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}" "${NESRECOMP_ROOT}/runner/src")
+# The checksum of the expanded cartridge is worked out once, not in every save state (src/mm6_prghash.c). GNU ld and lld only.
+if(NOT APPLE AND NOT MSVC)
+    target_sources(MegaManNESRemix PRIVATE "${CMAKE_SOURCE_DIR}/src/mm6_prghash.c")
+    foreach(mm6_call cyc_prg_hash cyc_mod_expand_prg cyc_mod_apply_cart_payload cyc_mod_apply_cart_data_payload cyc_mod_apply_cart_payload_guarded)
+        target_link_options(MegaManNESRemix PRIVATE "LINKER:--wrap=${mm6_call}")
+    endforeach()
+endif()
 # Online co-op: this title opts in to the engine's netplay.
 nesrecomp_enable_recomp_net(MegaManNESRemix)
 add_custom_command(TARGET MegaManNESRemix POST_BUILD
