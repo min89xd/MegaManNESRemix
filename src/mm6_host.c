@@ -515,7 +515,7 @@ static const RecompRuntimeUiCallbacks menu_callbacks={.get_value=menu_get,.set_v
 #endif
 const CycHostExtras *cyc_host_extras(void) {
     static const CycInputProfile profile={.id="megaman-weapons-1",.game_label={"Previous weapon (L)","Next weapon (R)","Mega Buster (X)","Slide (Y)","Use tank (Z)"},
-        .game_key={"a","s","c","v","f"},.game_pad={"leftshoulder","rightshoulder","y","b","lefttrigger+"},.shortcut_pad={"none","leftstick+rightstick",NULL,NULL,NULL,NULL,NULL}};
+        .game_key={"a","s","c","v","f"},.game_pad={"leftshoulder","rightshoulder","y","b","lefttrigger+"},.shortcut_pad={"none","leftstick+rightstick",NULL,NULL,NULL,NULL,NULL},.touch_label={"L","R","BUSTER","SLIDE",NULL}};
     static const CycHostOption options[]={{"--weapon-cycle",true,"on|off: L/R cycle every owned weapon, X fires the Mega Buster, Y slides"},
         {"--mm6-controls-log",true,"FILE: native equipment state for QA"},
         {"--protoman",true,"on|off: development solo character and swapping"},
