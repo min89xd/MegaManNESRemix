@@ -2621,6 +2621,8 @@ NES_MOD_CONSTRUCTOR(keep_mm6_enemies9x)
 }
 int mm6_en9x_boss_side(int *floor, int *drawn)
 {
+    const int k = mm6_crossover_current();
+    if (!mm6x_is_mm9(k) && !mm6x_is_mm10(k) && !mm6x_is_end9(k) && !mm6x_is_end10(k)) { *drawn = 0; return 0; }   /* (another game's kinds have the same numbers: Gemini Man, Dark Man 4) */
     const int kind = en_slot_kind(8);
     *drawn = kind == T_TWIN || kind == T_CAPSULE10 || kind == T_CRAB10 || kind == T_SHARK || kind == T_MACHINE10;
     if (crab_phase10() >= 0) { *floor = CRAB_FLOOR; return 1; }
